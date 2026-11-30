@@ -20,7 +20,7 @@ try {
   writeFileSync(join(project, 'package.json'), '{"private":true}')
   // npm can export the user's allow-scripts setting as an invalid project install flag.
   const installEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
-    name.toLowerCase() !== 'npm_config_allow_scripts'
+    name.toLowerCase() !== 'npm_config_allow_scripts' && name.toLowerCase() !== 'npm_config_dry_run'
   ))
   run([npm, 'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
     '--no-package-lock', join(project, archives[0])], project, installEnv)
