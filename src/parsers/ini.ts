@@ -41,7 +41,7 @@ class INIParser implements ConfigParser {
 
       for (let i = 0; i < lines.length; i++) {
         const lineNum = i + 1;
-        let line = lines[i] || '';
+        const line = lines[i] || '';
 
         // Remove leading/trailing whitespace
         const trimmedLine = line.trim();
@@ -147,11 +147,11 @@ class INIParser implements ConfigParser {
       }
 
       return result;
-    } catch (error: any) {
+    } catch (error) {
       if (error instanceof ParseError) {
         throw error;
       }
-      throw new ParseError(`INI parsing error: ${error.message}`, file);
+      throw new ParseError(`INI parsing error: ${error instanceof Error ? error.message : String(error)}`, file);
     }
   }
 

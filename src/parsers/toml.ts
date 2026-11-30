@@ -772,8 +772,8 @@ class TOMLParserImpl implements ConfigParser {
       const tokens = tokenizer.tokenize();
       const parser = new TOMLParser(tokens);
       return parser.parse();
-    } catch (error: any) {
-      throw new ParseError(`TOML parsing error: ${error.message}`, file);
+    } catch (error) {
+      throw new ParseError(`TOML parsing error: ${error instanceof Error ? error.message : String(error)}`, file);
     }
   }
 

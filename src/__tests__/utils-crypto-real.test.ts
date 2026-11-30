@@ -11,7 +11,7 @@ jest.resetModules();
 
 // Import after unmocking
 const crypto = require('../utils/crypto.js');
-const { encrypt, decrypt, encryptObject, decryptObject, isEncrypted } = crypto;
+const { encrypt, decrypt, encryptObject, decryptObject } = crypto;
 
 describe('Real crypto round-trip tests', () => {
   const password = 'test-password-123';

@@ -42,7 +42,7 @@ export function validationPlugin(options: ValidationOptions): ConfigPlugin {
     version: '1.0.0',
     install(kernel: ConfigKernel) {
       // Store schema in kernel context
-      (kernel.context as any).validationSchema = schema;
+      kernel.context.validationSchema = schema;
     },
     onAfterMerge(config: unknown) {
       const errors = validateSchema(config, schema);

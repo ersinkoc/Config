@@ -6,16 +6,13 @@
 // Counter for generating unique random values
 let randomCounter = 0;
 
-// Storage for encrypted data to enable decryption
-const encryptionStore = new Map<string, string>();
-
 // Mock Node.js crypto module
 jest.mock('node:crypto', () => {
   const crypto = jest.requireActual('node:crypto');
 
   return {
     ...crypto,
-    randomBytes: jest.fn((size: number, callback?: Function) => {
+    randomBytes: jest.fn((size: number, callback?: (error: Error | null, bytes: Buffer) => void) => {
       // Generate unique random bytes based on counter
       const result = Buffer.alloc(size);
       for (let i = 0; i < size; i++) {
@@ -36,17 +33,17 @@ jest.mock('node:crypto', () => {
       }
       return result;
     }),
-    createCipheriv: jest.fn((algorithm: string, key: Buffer, iv: Buffer) => {
+    createCipheriv: jest.fn(() => {
       // Mock cipher that simulates encryption
       let encryptedData = '';
 
       return {
-        update: jest.fn((data: string, inputEncoding: string, outputEncoding: string) => {
+        update: jest.fn((data: string) => {
           // For mock purposes, just return the data as hex string
           encryptedData = Buffer.from(data).toString('hex');
           return encryptedData;
         }),
-        final: jest.fn((outputEncoding: string) => {
+        final: jest.fn(() => {
           return '';
         }),
         getAuthTag: jest.fn(() => {
@@ -56,10 +53,10 @@ jest.mock('node:crypto', () => {
         setAuthTagLength: jest.fn(),
       };
     }),
-    createDecipheriv: jest.fn((algorithm: string, key: Buffer, iv: Buffer) => {
+    createDecipheriv: jest.fn(() => {
       // Mock decipher that simulates decryption
       return {
-        update: jest.fn((data: string, inputEncoding: string, outputEncoding: string) => {
+        update: jest.fn((data: string) => {
           // For mock purposes, convert hex back to string
           if (data && data.length > 0) {
             try {
@@ -70,7 +67,7 @@ jest.mock('node:crypto', () => {
           }
           return '';
         }),
-        final: jest.fn((outputEncoding: string) => {
+        final: jest.fn(() => {
           return '';
         }),
         setAuthTag: jest.fn(),
@@ -96,7 +93,6 @@ import {
   validateOptions,
   type EncryptionOptions,
 } from '../utils/crypto.js';
-import { EncryptionError } from '../errors.js';
 
 describe('generateSalt', () => {
   it('should generate a salt with default length', () => {

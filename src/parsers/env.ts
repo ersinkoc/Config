@@ -40,7 +40,7 @@ class ENVParser implements ConfigParser {
 
       for (let i = 0; i < lines.length; i++) {
         const lineNum = i + 1;
-        let line = lines[i] || '';
+        const line = lines[i] || '';
 
         // Skip empty lines
         if (!line.trim()) {
@@ -99,11 +99,11 @@ class ENVParser implements ConfigParser {
       }
 
       return result;
-    } catch (error: any) {
+    } catch (error) {
       if (error instanceof ParseError) {
         throw error;
       }
-      throw new ParseError(`ENV parsing error: ${error.message}`, file);
+      throw new ParseError(`ENV parsing error: ${error instanceof Error ? error.message : String(error)}`, file);
     }
   }
 
@@ -200,7 +200,7 @@ class ENVParser implements ConfigParser {
    * @param indent - Indentation level
    * @returns ENV string
    */
-  private objectToENV(data: unknown, indent: number): string {
+  private objectToENV(data: unknown, _indent: number): string {
     if (data === null || data === undefined) {
       return '';
     }

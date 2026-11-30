@@ -76,7 +76,7 @@ export function mergeArrays(
     case 'prepend':
       return [...source, ...target];
 
-    case 'unique':
+    case 'unique': {
       const result: unknown[] = [...target];
 
       for (const item of source) {
@@ -103,6 +103,7 @@ export function mergeArrays(
       }
 
       return finalResult;
+    }
 
     default:
       // For 'merge' strategy on arrays, fall back to replace
@@ -192,7 +193,7 @@ export function deepMerge(
   const result: Record<string, unknown> = { ...targetObj };
 
   for (const key in sourceObj) {
-    if (!sourceObj.hasOwnProperty(key)) {
+    if (!Object.hasOwn(sourceObj, key)) {
       continue;
     }
 

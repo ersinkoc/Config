@@ -152,13 +152,13 @@ describe('resolvePaths', () => {
     const result = resolvePaths(['./config.yaml'], '/base');
     // On Windows, path becomes D:\base\config.yaml, so check for filename
     expect(result[0]).toContain('config.yaml');
-    expect(result[0]).toMatch(/base[\\\/]config\.yaml$/);
+    expect(result[0]).toMatch(/base[\\/]config\.yaml$/);
   });
 
   it('should resolve multiple paths', () => {
     const result = resolvePaths(['./a.yaml', './b.json'], '/base');
-    expect(result[0]).toMatch(/base[\\\/]a\.yaml$/);
-    expect(result[1]).toMatch(/base[\\\/]b\.json$/);
+    expect(result[0]).toMatch(/base[\\/]a\.yaml$/);
+    expect(result[1]).toMatch(/base[\\/]b\.json$/);
   });
 
   it('should use process.cwd() as default base', () => {
@@ -176,7 +176,7 @@ describe('resolvePaths', () => {
     const result = resolvePaths(['../config.yaml'], '/base/dir');
     // Result should have base in path (parent of dir)
     expect(result[0]).toContain('config.yaml');
-    expect(result[0]).toMatch(/base[\\\/]config\.yaml$/);
+    expect(result[0]).toMatch(/base[\\/]config\.yaml$/);
   });
 
   it('should handle empty array', () => {

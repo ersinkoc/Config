@@ -5,7 +5,6 @@
 
 import { ParserRegistry, parserRegistry } from '../parsers/index.js';
 import type { ConfigParser } from '../types.js';
-import { ParseError } from '../errors.js';
 
 // Mock parsers
 const createMockParser = (name: string, extensions: string[]): ConfigParser => ({
@@ -75,7 +74,6 @@ describe('ParserRegistry', () => {
     });
 
     it('should track registration timestamp', () => {
-      const beforeTime = Date.now();
       const parser = createMockParser('test', ['.test']);
 
       registry.register(parser);

@@ -30,9 +30,9 @@ class JSONParser implements ConfigParser {
   parse(content: string, file: string): unknown {
     try {
       return JSON.parse(content);
-    } catch (error: any) {
+    } catch (error) {
       // Try to extract line and column from error
-      const message = error.message || 'Invalid JSON';
+      const message = error instanceof Error && error.message ? error.message : 'Invalid JSON';
       const match = message.match(/position (\d+)/i);
 
       if (match && match[1]) {

@@ -87,9 +87,9 @@ export class PluginManager implements PluginManager {
       // Call plugin install method
       plugin.install(this.kernel);
       this.installed.add(plugin.name);
-    } catch (error: any) {
+    } catch (error) {
       throw new PluginError(
-        `Failed to install plugin '${plugin.name}': ${error.message}`,
+        `Failed to install plugin '${plugin.name}': ${error instanceof Error ? error.message : String(error)}`,
         plugin.name
       );
     }

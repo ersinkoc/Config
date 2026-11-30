@@ -5,7 +5,7 @@
 
 import { jest } from '@jest/globals';
 import { ConfigImpl, createConfigInstance } from '../config.js';
-import type { LoadOptions, Config } from '../types.js';
+import type { LoadOptions } from '../types.js';
 
 // Mock the dependencies
 jest.mock('../kernel.js', () => ({

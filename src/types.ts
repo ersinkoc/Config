@@ -419,6 +419,12 @@ export interface KernelContext {
 
   /** Configuration data */
   config: Record<string, unknown>;
+
+  /** Settings contributed by the built-in plugins. */
+  defaults?: Record<string, unknown>;
+  required?: string[];
+  mergeStrategies?: MergeStrategyOptions;
+  validationSchema?: Record<string, unknown>;
 }
 
 /**

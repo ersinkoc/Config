@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Resolve explicit configuration paths against `cwd` and load them after discovered sources.
 - Route ESM and CommonJS consumers to their matching TypeScript declarations.
+- Report the npm package version through the library's `VERSION` export.
+
+### Changed
+
+- Run lint, type checking, source tests, bundle size checks and installed-package tests before publication.
 
 ## [1.0.0] - 2026-01-04
 

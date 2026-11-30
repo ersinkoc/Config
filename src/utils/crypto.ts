@@ -10,7 +10,7 @@ import {
   createDecipheriv,
   createHash,
 } from 'node:crypto';
-import type { EncryptionError } from '../errors.js';
+import type { CipherGCMTypes } from 'node:crypto';
 
 /**
  * Encryption options.
@@ -94,7 +94,7 @@ export function generateIV(length = DEFAULT_OPTIONS.ivLength): string {
  *
  * @param password - Password or key material
  * @param salt - Salt for key derivation
- * @param iterations - PBKDF2 iterations (default: 100000)
+ * @param _iterations - Legacy iteration option retained for callers
  * @param keyLength - Derived key length (default: 32)
  * @returns Derived key as buffer
  *
@@ -106,7 +106,7 @@ export function generateIV(length = DEFAULT_OPTIONS.ivLength): string {
 export function deriveKey(
   password: string,
   salt: string,
-  iterations = DEFAULT_OPTIONS.iterations,
+  _iterations = DEFAULT_OPTIONS.iterations,
   keyLength = DEFAULT_OPTIONS.keyLength
 ): Buffer {
   return scryptSync(password, salt, keyLength, {
@@ -150,14 +150,13 @@ export function encrypt(
     const key = deriveKey(password, salt.toString('hex'), opts.iterations, opts.keyLength);
 
     // Create cipher (GCM mode default tag length is 16 bytes)
-    const cipher = createCipheriv(opts.algorithm as any, key, iv);
+    const cipher = createCipheriv(opts.algorithm as CipherGCMTypes, key, iv);
 
     // Encrypt data
     let encrypted = cipher.update(data, 'utf8', 'hex');
     encrypted += cipher.final('hex');
 
     // Get authentication tag
-    // @ts-ignore - Type definitions don't include getAuthTag
     const tag = cipher.getAuthTag();
 
     // Combine: salt + iv + tag + encrypted data
@@ -173,8 +172,8 @@ export function encrypt(
 
     // Add marker
     return `${opts.marker}${encoded}`;
-  } catch (error: any) {
-    throw new Error(`Encryption failed: ${error.message}`);
+  } catch (error) {
+    throw new Error(`Encryption failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
 }
 
@@ -226,7 +225,6 @@ export function decrypt(
     const [saltHex, ivHex, tagHex, encrypted] = parts;
 
     // Parse components
-    const salt = Buffer.from(saltHex!, 'hex');
     const iv = Buffer.from(ivHex!, 'hex');
     const tag = Buffer.from(tagHex!, 'hex');
 
@@ -234,10 +232,9 @@ export function decrypt(
     const key = deriveKey(password, saltHex!, opts.iterations, opts.keyLength);
 
     // Create decipher (GCM mode default tag length is 16 bytes)
-    const decipher = createDecipheriv(opts.algorithm as any, key, iv);
+    const decipher = createDecipheriv(opts.algorithm as CipherGCMTypes, key, iv);
 
     // Set authentication tag
-    // @ts-ignore - Type definitions don't include setAuthTag
     decipher.setAuthTag(tag);
 
     // Decrypt data
@@ -245,8 +242,8 @@ export function decrypt(
     const part2 = decipher.final('utf8');
 
     return part1 + part2;
-  } catch (error: any) {
-    throw new Error(`Decryption failed: ${error.message}`);
+  } catch (error) {
+    throw new Error(`Decryption failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
 }
 

@@ -6,7 +6,6 @@ import { readFile as fsReadFile, stat as fsStat } from 'node:fs/promises';
 import { existsSync, watch as fsWatch } from 'node:fs';
 import { dirname, join, normalize, resolve, posix, win32 } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { ConfigParser } from '../types.js';
 import { ConfigNotFoundError, ParseError } from '../errors.js';
 
 /**
@@ -24,12 +23,12 @@ export async function readFile(filePath: string): Promise<string> {
   try {
     const content = await fsReadFile(filePath, 'utf-8');
     return content;
-  } catch (error: any) {
-    if (error.code === 'ENOENT') {
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') {
       throw new ConfigNotFoundError(filePath);
     }
     throw new ParseError(
-      `Failed to read file: ${error.message}`,
+      `Failed to read file: ${error instanceof Error ? error.message : String(error)}`,
       filePath
     );
   }

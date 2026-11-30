@@ -21,13 +21,19 @@ try {
   run([npm, 'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
     '--no-package-lock', join(project, filename)], project, installEnv)
 
-  for (const fixture of ['package-import.mts', 'package-require.cts', 'typescript-source.test.mjs']) {
+  for (const fixture of ['package-import.mts', 'package-require.cts', 'typescript-source.test.mjs', 'legacy-runtime.test.mjs']) {
     copyFileSync(join(root, 'tests', fixture), join(project, fixture))
   }
   run([join(root, 'node_modules/typescript/bin/tsc'), '--noEmit', '--strict', '--module',
     'NodeNext', '--verbatimModuleSyntax', '--typeRoots', join(root, 'node_modules/@types'),
     '--types', 'node', 'package-import.mts', 'package-require.cts'], project)
-  run(['--test', 'typescript-source.test.mjs'], project)
+  run(['--test', 'typescript-source.test.mjs', 'legacy-runtime.test.mjs'], project)
+  if (process.env.CONFIG_COMPAT_NODE) {
+    execFileSync(process.env.CONFIG_COMPAT_NODE, ['--test', 'legacy-runtime.test.mjs'], {
+      cwd: project,
+      stdio: 'inherit',
+    })
+  }
 } finally {
   rmSync(project, { recursive: true, force: true })
 }

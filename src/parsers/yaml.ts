@@ -179,24 +179,6 @@ class YAMLTokenizer {
           line: this.line,
           column: this.column,
         });
-      } else if (char === '-') {
-        // Check for document start
-        this.consume();
-        if (this.peek() === '-' && this.peekNext() === ' ') {
-          this.consume(); // consume second dash
-          this.consume(); // consume space
-          this.tokens.push({
-            type: 'DOC_START',
-            line: this.line,
-            column: this.column,
-          });
-        } else {
-          this.tokens.push({
-            type: 'DASH',
-            line: this.line,
-            column: this.column,
-          });
-        }
       } else if (this.isQuote(char)) {
         const value = this.consumeQuotedString(char);
         this.tokens.push({
@@ -498,7 +480,7 @@ class YAMLParser {
       this.consume();
 
       let text = '';
-      let currentIndent = indent + 1;
+      const currentIndent = indent + 1;
 
       while (!this.isAtEnd()) {
         const nextToken = this.peek();
@@ -638,7 +620,7 @@ class YAMLParser {
       case 'array':
         return node.items?.map((item) => this.nodeToJS(item)) || [];
 
-      case 'object':
+      case 'object': {
         const obj: Record<string, unknown> = {};
 
         if (node.children) {
@@ -648,6 +630,7 @@ class YAMLParser {
         }
 
         return obj;
+      }
 
       default:
         return null;
@@ -717,8 +700,8 @@ class YAMLParserImpl implements ConfigParser {
       const parser = new YAMLParser(tokens);
       parser.content = content;
       return parser.parse();
-    } catch (error: any) {
-      throw new ParseError(`YAML parsing error: ${error.message}`, file);
+    } catch (error) {
+      throw new ParseError(`YAML parsing error: ${error instanceof Error ? error.message : String(error)}`, file);
     }
   }
 

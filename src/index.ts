@@ -89,6 +89,7 @@ export { ConfigImpl, createConfigInstance } from './config.js';
 
 import { createConfigInstance } from './config.js';
 import type { LoadOptions, Config } from './types.js';
+import { version } from '../package.json';
 
 /**
  * Loads configuration from files.
@@ -139,7 +140,7 @@ export function createConfig<T = unknown>(data: Record<string, unknown>): Config
   });
 
   // Set the data directly
-  (config as any).data = { ...data };
+  Object.assign(config, { data: { ...data } });
 
   return config;
 }
@@ -164,7 +165,7 @@ export function createConfig<T = unknown>(data: Record<string, unknown>): Config
  * });
  * ```
  */
-export function defineConfig<T = unknown>(data: Record<string, unknown>): Record<string, unknown> {
+export function defineConfig<_T = unknown>(data: Record<string, unknown>): Record<string, unknown> {
   return data;
 }
 
@@ -172,7 +173,7 @@ export function defineConfig<T = unknown>(data: Record<string, unknown>): Record
 // Version
 //==============================================================================
 
-export const VERSION = '1.0.0';
+export const VERSION = version;
 
 //==============================================================================
 // Default export

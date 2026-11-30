@@ -4,7 +4,6 @@
  */
 
 import { yamlParser } from '../parsers/yaml.js';
-import { ParseError } from '../errors.js';
 
 describe('yamlParser', () => {
   describe('parser interface', () => {

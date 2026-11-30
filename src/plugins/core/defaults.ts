@@ -32,8 +32,8 @@ export function defaultsPlugin(
     version: '1.0.0',
     install(kernel: ConfigKernel) {
       // Store defaults and required fields in kernel context
-      (kernel.context as any).defaults = defaults || {};
-      (kernel.context as any).required = required || [];
+      kernel.context.defaults = defaults || {};
+      kernel.context.required = required || [];
     },
     onAfterMerge(config: unknown) {
       const typedConfig = config as Record<string, unknown>;

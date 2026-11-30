@@ -2,8 +2,6 @@
  * JSON parser plugin - core plugin for JSON format support.
  */
 
-import { jsonParser } from '../../parsers/json.js';
-import type { ConfigKernel } from '../../kernel.js';
 import type { ConfigPlugin } from '../../types.js';
 
 /**
@@ -21,7 +19,7 @@ export function jsonParserPlugin(): ConfigPlugin {
   return {
     name: 'json-parser',
     version: '1.0.0',
-    install(kernel: ConfigKernel) {
+    install() {
       // Register parser with kernel's parser registry
       // This is handled globally via parserRegistry
       return;

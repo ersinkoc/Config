@@ -2,8 +2,6 @@
  * YAML parser plugin - optional plugin for YAML format support.
  */
 
-import { yamlParser } from '../../parsers/yaml.js';
-import type { ConfigKernel } from '../../kernel.js';
 import type { ConfigPlugin } from '../../types.js';
 
 /**
@@ -21,7 +19,7 @@ export function yamlParserPlugin(): ConfigPlugin {
   return {
     name: 'yaml-parser',
     version: '1.0.0',
-    install(kernel: ConfigKernel) {
+    install() {
       // Register parser with kernel's parser registry
       // This is handled globally via parserRegistry
       return;

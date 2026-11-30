@@ -27,7 +27,7 @@ export function mergePlugin(strategies?: MergeStrategyOptions): ConfigPlugin {
     version: '1.0.0',
     install(kernel: ConfigKernel) {
       // Store strategies in kernel context
-      (kernel.context as any).mergeStrategies = strategies || {
+      kernel.context.mergeStrategies = strategies || {
         default: 'merge',
         arrays: 'replace',
       };

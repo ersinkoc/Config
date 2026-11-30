@@ -80,17 +80,17 @@ export function get<T = unknown>(obj: unknown, path: string, defaultValue?: T): 
   }
 
   const segments = toPathSegments(path);
-  let current: any = obj;
+  let current: unknown = obj;
 
   for (const segment of segments) {
     if (current == null) {
       return defaultValue;
     }
 
-    current = current[segment];
+    current = (current as Record<string, unknown>)[segment];
   }
 
-  return current !== undefined ? current : defaultValue;
+  return current !== undefined ? (current as T) : defaultValue;
 }
 
 /**
@@ -118,25 +118,26 @@ export function set(obj: unknown, path: string, value: unknown): void {
     return;
   }
 
-  let current: any = obj;
+  let current: unknown = obj;
 
   for (let i = 0; i < segments.length - 1; i++) {
     const segment = segments[i];
     if (segment === undefined) continue;
 
-    if (current[segment] == null) {
+    const record = current as Record<string, unknown>;
+    if (record[segment] == null) {
       const nextSegment = segments[i + 1];
       // Check if next segment is a numeric string (array index)
       const isNumericIndex = typeof nextSegment === 'string' && /^\d+$/.test(nextSegment);
-      current[segment] = isNumericIndex ? [] : {};
+      record[segment] = isNumericIndex ? [] : {};
     }
 
-    current = current[segment];
+    current = record[segment];
   }
 
   const lastSegment = segments[segments.length - 1];
   if (lastSegment !== undefined) {
-    current[lastSegment] = value;
+    (current as Record<string, unknown>)[lastSegment] = value;
   }
 }
 
@@ -160,14 +161,15 @@ export function has(obj: unknown, path: string): boolean {
   }
 
   const segments = toPathSegments(path);
-  let current: any = obj;
+  let current: unknown = obj;
 
   for (const segment of segments) {
-    if (current == null || !(segment in current)) {
+    const record = current as Record<string, unknown>;
+    if (record == null || !(segment in record)) {
       return false;
     }
 
-    current = current[segment];
+    current = record[segment];
   }
 
   return true;
@@ -199,21 +201,23 @@ export function deletePath(obj: unknown, path: string): boolean {
   }
 
   const lastSegment = segments[segments.length - 1];
-  let current: any = obj;
+  let current: unknown = obj;
 
   for (let i = 0; i < segments.length - 1; i++) {
     const segment = segments[i];
     if (segment === undefined) return false;
 
-    if (current[segment] == null) {
+    const record = current as Record<string, unknown>;
+    if (record[segment] == null) {
       return false;
     }
 
-    current = current[segment];
+    current = record[segment];
   }
 
-  if (lastSegment !== undefined && lastSegment in current) {
-    delete current[lastSegment];
+  const record = current as Record<string, unknown>;
+  if (lastSegment !== undefined && lastSegment in record) {
+    delete record[lastSegment];
     return true;
   }
 
@@ -250,7 +254,7 @@ export function deepClone<T>(obj: T): T {
   const cloned = {} as T;
 
   for (const key in obj) {
-    if (obj.hasOwnProperty(key)) {
+    if (Object.hasOwn(obj, key)) {
       cloned[key] = deepClone(obj[key]);
     }
   }
@@ -293,7 +297,7 @@ export function getAllPaths(obj: unknown, prefix = ''): string[] {
 
   // Handle objects
   for (const key in obj) {
-    if (!obj.hasOwnProperty(key)) {
+    if (!Object.hasOwn(obj, key)) {
       continue;
     }
 

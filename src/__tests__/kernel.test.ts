@@ -5,7 +5,7 @@
 
 import { jest } from '@jest/globals';
 import { createKernel, ConfigKernelImpl } from '../kernel.js';
-import type { ConfigKernel, ConfigPlugin, KernelContext } from '../types.js';
+import type { ConfigPlugin, KernelContext } from '../types.js';
 
 describe('createKernel', () => {
   it('should create a kernel instance', () => {
@@ -280,7 +280,6 @@ describe('ConfigKernelImpl', () => {
     });
 
     it('should reflect context changes', () => {
-      const originalName = kernel.context.name;
       kernel.context.name = 'updated';
 
       expect(kernel.context.name).toBe('updated');

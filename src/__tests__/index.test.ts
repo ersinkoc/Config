@@ -3,6 +3,7 @@
  * Tests for index.ts - main entry point
  */
 
+import { version } from '../../package.json';
 import { jest } from '@jest/globals';
 import {
   loadConfig,
@@ -143,7 +144,7 @@ describe('createConfig', () => {
     const mockConfig: any = {};
     mockedCreateConfigInstance.mockReturnValue(mockConfig as any);
 
-    const config = createConfig({});
+    createConfig({});
 
     expect(mockConfig.data).toEqual({});
   });
@@ -242,7 +243,7 @@ describe('VERSION', () => {
   });
 
   it('should be the expected version', () => {
-    expect(VERSION).toBe('1.0.0');
+    expect(VERSION).toBe(version);
   });
 });
 
@@ -355,7 +356,7 @@ describe('Integration tests', () => {
     const mockConfig: any = {};
     mockedCreateConfigInstance.mockReturnValue(mockConfig);
 
-    const config = createConfig({
+    createConfig({
       port: 3000,
       host: 'localhost',
     });

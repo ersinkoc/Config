@@ -2,7 +2,7 @@
  * File watcher implementation using native Node.js fs.watch.
  */
 
-import { watch as fsWatch, unwatchFile as fsUnwatchFile } from 'node:fs';
+import { watch as fsWatch } from 'node:fs';
 import type { FileWatcher, FileWatchEvent } from '../types.js';
 
 /**
@@ -31,7 +31,7 @@ export class ConfigFileWatcher implements FileWatcher {
     this.unwatch(filePath);
 
     try {
-      const watcher = fsWatch(filePath, (eventType, filename) => {
+      const watcher = fsWatch(filePath, (eventType) => {
         this.handleFileChange(filePath, eventType, callback);
       });
 
