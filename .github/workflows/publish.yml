@@ -4,13 +4,14 @@ name: Publish to npm
 # One-time setup on npmjs.com → package → Settings → Trusted Publisher:
 #   GitHub Actions · ersinkoc · Config · publish.yml
 #
-# Release: bump "version" in package.json, commit, then push a matching tag:
+# Release: bump "version" in package.json, commit, push, then run this workflow
+# with the version (tags are not used as triggers yet):
 #   git tag v2.0.0 && git push origin v2.0.0
 # or run this workflow manually with the version.
 
+# Releases are currently published from a maintainer machine; run this
+# manually once npm trusted publishing is configured for the package.
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
