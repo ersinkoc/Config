@@ -1,0 +1,58 @@
+name: Publish to npm
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '26.x'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Check the release version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          node -e '
+            const { version } = require("./package.json");
+            if (process.env.RELEASE_VERSION !== version) {
+              console.error("The requested version must match package.json (" + version + ").");
+              process.exitCode = 1;
+            }
+          '
+      - run: npm ci
+      - run: npm run prepublishOnly
+      - name: Pack the verified build
+        id: pack
+        shell: bash
+        run: |
+          pack_dir="$(mktemp -d)"
+          npm pack --ignore-scripts --pack-destination "$pack_dir"
+          shopt -s nullglob
+          archives=("$pack_dir"/*.tgz)
+          if (( ${#archives[@]} != 1 )); then
+            printf '%s\n' 'Expected one npm archive.' >&2
+            exit 1
+          fi
+          printf 'path=%s\n' "${archives[0]}" >> "$GITHUB_OUTPUT"
+      - name: Publish the archive
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          RELEASE_ARCHIVE: ${{ steps.pack.outputs.path }}
+        run: npm publish "$RELEASE_ARCHIVE" --registry https://registry.npmjs.org --ignore-scripts --access public
