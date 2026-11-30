@@ -14,6 +14,7 @@ import type {
   PluginEventHandler,
   FileWatchEvent,
   FileSystem,
+  WatchOptions,
 } from './types.js';
 import type { ConfigPlugin } from './types.js';
 
@@ -126,8 +127,8 @@ class FileSystemImpl {
    * @param path - File path
    * @param callback - Change callback
    */
-  watchFile(path: string, callback: (event: FileWatchEvent) => void): void {
-    this.watcher.watch(path, callback);
+  watchFile(path: string, callback: (event: FileWatchEvent) => void, options?: WatchOptions): void {
+    this.watcher.watch(path, callback, options);
   }
 
   /**

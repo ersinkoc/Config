@@ -4,7 +4,7 @@
 
 import { readFile as fsReadFile, stat as fsStat } from 'node:fs/promises';
 import { existsSync, watch as fsWatch } from 'node:fs';
-import { dirname, join, normalize, resolve, posix, win32 } from 'node:path';
+import { basename, dirname, join, normalize, resolve, posix, win32 } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ConfigNotFoundError, ParseError } from '../errors.js';
 
@@ -179,6 +179,10 @@ export function detectFormat(
 
   // Remove query parameters before extracting extension
   const pathWithoutQuery = filePath.split('?')[0];
+  // Dotenv files are named `.env` or `.env.<suffix>` (e.g. `.env.local`)
+  if (/^\.env(\..+)?$/.test(basename(pathWithoutQuery || ''))) {
+    return 'env';
+  }
   const ext = normalize(pathWithoutQuery || '').split('.').pop()?.toLowerCase();
 
   switch (ext) {
@@ -201,6 +205,7 @@ export function detectFormat(
 
     case 'js':
     case 'mjs':
+    case 'cjs':
       return 'javascript';
 
     case 'ts':

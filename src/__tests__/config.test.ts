@@ -1,899 +1,627 @@
-// @ts-nocheck
 /**
- * Tests for config.ts
+ * Integration tests for ConfigImpl against a real file system.
  */
 
 import { jest } from '@jest/globals';
+import { mkdtempSync, rmSync, writeFileSync, renameSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { ConfigImpl, createConfigInstance } from '../config.js';
-import type { LoadOptions } from '../types.js';
+import { createConfig, defineConfig, loadConfig } from '../index.js';
+import {
+  ConfigError,
+  ConfigNotFoundError,
+  EncryptionError,
+  ParseError,
+  PluginError,
+  RequiredFieldError,
+  ValidationError,
+} from '../errors.js';
+import { encrypt } from '../utils/crypto.js';
+import { encryptionPlugin } from '../plugins/optional/encryption.js';
+import { interpolationPlugin } from '../plugins/optional/interpolation.js';
+import { validationPlugin } from '../plugins/optional/validation.js';
+import { watchPlugin } from '../plugins/optional/watch.js';
+import { mergePlugin } from '../plugins/core/merge.js';
+import type { ConfigChangeEvent, ConfigPlugin } from '../types.js';
 
-// Mock the dependencies
-jest.mock('../kernel.js', () => ({
-  createKernel: jest.fn(() => ({
-    plugins: {
-      listInstalled: jest.fn(() => []),
-      use: jest.fn(),
-    },
-    getPlugin: jest.fn(),
-    fs: {
-      readFile: jest.fn(),
-      watchFile: jest.fn(),
-      close: jest.fn(),
-    },
-  })),
-}));
+let dir: string;
+const envKeys: string[] = [];
 
-jest.mock('../utils/file.js', () => ({
-  ...jest.requireActual('../utils/file.js'),
-  findConfigFiles: jest.fn(() => []),
-  detectFormat: jest.fn(() => 'json'),
-}));
+function write(name: string, content: string): string {
+  const file = join(dir, name);
+  writeFileSync(file, content);
+  return file;
+}
 
-jest.mock('../parsers/index.js', () => ({
-  parserRegistry: {
-    detect: jest.fn(),
-  },
-}));
+function setEnv(key: string, value: string): void {
+  envKeys.push(key);
+  process.env[key] = value;
+}
 
-import { createKernel } from '../kernel.js';
-import { findConfigFiles } from '../utils/file.js';
-import { parserRegistry } from '../parsers/index.js';
+function waitFor<T>(register: (resolve: (value: T) => void) => void, timeout = 3000): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Timed out waiting for event')), timeout);
+    register(value => {
+      clearTimeout(timer);
+      resolve(value);
+    });
+  });
+}
 
-const mockedCreateKernel = createKernel as jest.MockedFunction<typeof createKernel>;
-const mockedFindConfigFiles = findConfigFiles as jest.MockedFunction<typeof findConfigFiles>;
-const mockedParserRegistry = parserRegistry as jest.Mocked<typeof parserRegistry>;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'oxog-config-'));
+});
 
-describe('ConfigImpl', () => {
-  let config: ConfigImpl;
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+  for (const key of envKeys.splice(0)) {
+    delete process.env[key];
+  }
+});
 
-  beforeEach(() => {
-    jest.clearAllMocks();
+describe('loading', () => {
+  it('merges base, environment, local and explicit files in order', async () => {
+    write('app.config.json', JSON.stringify({ port: 1, db: { host: 'base', port: 5432 }, name: 'base' }));
+    write('app.config.production.json', JSON.stringify({ port: 2, db: { host: 'prod' } }));
+    write('app.config.local.json', JSON.stringify({ port: 3 }));
+    write('extra.json', JSON.stringify({ name: 'extra' }));
 
-    const mockKernel = {
-      plugins: {
-        listInstalled: jest.fn(() => []),
-        use: jest.fn(),
+    const config = await loadConfig({ name: 'app', cwd: dir, env: 'production', paths: ['extra.json'] });
+
+    expect(config.toObject()).toEqual({ port: 3, db: { host: 'prod', port: 5432 }, name: 'extra' });
+    expect(config.files().map(file => file.slice(dir.length + 1))).toEqual([
+      'app.config.json',
+      'app.config.production.json',
+      'app.config.local.json',
+      'extra.json',
+    ]);
+  });
+
+  it('loads YAML, TOML and INI files', async () => {
+    write('app.config.yaml', 'server:\n  port: 8080\n  hosts:\n    - a\n    - b\n');
+    write('app.config.toml', '[db]\nhost = "localhost"\nport = 5432\n');
+    write('app.config.ini', '[cache]\nttl = 60\n');
+
+    const config = await loadConfig({ name: 'app', cwd: dir });
+
+    expect(config.get('server.port')).toBe(8080);
+    expect(config.get('server.hosts')).toEqual(['a', 'b']);
+    expect(config.get('db.host')).toBe('localhost');
+    expect(config.get('cache.ttl')).toBe(60);
+  });
+
+  it('applies defaults beneath loaded files without mutating them', async () => {
+    write('app.config.json', JSON.stringify({ db: { host: 'file' } }));
+    const defaults = { db: { host: 'default', port: 5432 }, debug: false };
+
+    const config = await loadConfig({ name: 'app', cwd: dir, defaults });
+    config.set('db.port', 1);
+
+    expect(config.toObject()).toEqual({ db: { host: 'file', port: 1 }, debug: false });
+    expect(defaults).toEqual({ db: { host: 'default', port: 5432 }, debug: false });
+  });
+
+  it('works with defaults only when no files exist', async () => {
+    const config = await loadConfig({ name: 'app', cwd: dir, defaults: { port: 3000 } });
+    expect(config.get('port')).toBe(3000);
+    expect(config.files()).toEqual([]);
+  });
+
+  it('throws ConfigNotFoundError without files or defaults', async () => {
+    await expect(loadConfig({ name: 'app', cwd: dir })).rejects.toBeInstanceOf(ConfigNotFoundError);
+  });
+
+  it('throws when an explicit path is missing', async () => {
+    await expect(
+      loadConfig({ name: 'app', cwd: dir, paths: ['missing.json'], defaults: {} })
+    ).rejects.toBeInstanceOf(ConfigNotFoundError);
+  });
+
+  it('reports parse errors with the file instead of skipping the file', async () => {
+    const file = write('app.config.json', '{"port": 1,');
+
+    const error = await loadConfig({ name: 'app', cwd: dir }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ParseError);
+    expect((error as ParseError).file).toBe(file);
+  });
+
+  it('wraps unexpected parser exceptions in ParseError', async () => {
+    write('app.config.json', '{}');
+    const { parserRegistry } = await import('../parsers/index.js');
+    const parser = {
+      format: 'boom',
+      extensions: ['.boom'],
+      priority: 1,
+      parse: () => {
+        throw new TypeError('kaboom');
       },
-      getPlugin: jest.fn(),
-      fs: {
-        readFile: jest.fn(),
-        watchFile: jest.fn(),
-        close: jest.fn(),
-      },
+      stringify: () => '',
     };
-
-    mockedCreateKernel.mockReturnValue(mockKernel as any);
-
-    const options: LoadOptions = {
-      name: 'test-app',
-      env: 'test',
-    };
-
-    config = new ConfigImpl(options);
+    parserRegistry.register(parser);
+    write('x.boom', 'irrelevant');
+    try {
+      await expect(loadConfig({ name: 'app', cwd: dir, paths: ['x.boom'] })).rejects.toThrow(ParseError);
+    } finally {
+      parserRegistry.unregister('.boom');
+    }
   });
 
-  describe('constructor', () => {
-    it('should create config instance with options', () => {
-      const options: LoadOptions = {
-        name: 'myapp',
-        env: 'development',
-        defaults: { port: 3000 },
-      };
+  it('rejects unsupported formats and non-object roots', async () => {
+    write('settings.txt', 'port=1');
+    await expect(loadConfig({ name: 'app', cwd: dir, paths: ['settings.txt'] })).rejects.toThrow(
+      'Unsupported configuration format'
+    );
 
-      const configInstance = new ConfigImpl(options);
-
-      expect(configInstance).toBeInstanceOf(ConfigImpl);
-    });
-
-    it('should create kernel with correct context', () => {
-      const options: LoadOptions = {
-        name: 'test-app',
-        env: 'production',
-      };
-
-      new ConfigImpl(options);
-
-      expect(mockedCreateKernel).toHaveBeenCalledWith({
-        name: 'test-app',
-        env: 'production',
-        config: expect.any(Object),
-      });
-    });
+    write('list.json', '[1, 2]');
+    await expect(loadConfig({ name: 'app', cwd: dir, paths: ['list.json'] })).rejects.toThrow(
+      'Configuration root must be an object'
+    );
   });
 
-  describe('get', () => {
-    beforeEach(() => {
-      (config as any).data = {
-        port: 3000,
-        host: 'localhost',
-        database: {
-          host: 'db.local',
-          port: 5432,
-        },
-      };
-    });
-
-    it('should get value at simple path', () => {
-      expect(config.get('port')).toBe(3000);
-      expect(config.get('host')).toBe('localhost');
-    });
-
-    it('should get value at nested path', () => {
-      expect(config.get('database.host')).toBe('db.local');
-      expect(config.get('database.port')).toBe(5432);
-    });
-
-    it('should return undefined for non-existent path', () => {
-      expect(config.get('nonexistent')).toBeUndefined();
-      expect(config.get('database.nonexistent')).toBeUndefined();
-    });
-
-    it('should return default value for non-existent path', () => {
-      expect(config.get('nonexistent', 'default')).toBe('default');
-      expect(config.get('missing', 42)).toBe(42);
-    });
-
-    it('should call plugin onGet hooks', () => {
-      const mockPlugin = {
-        name: 'test-plugin',
-        onGet: jest.fn((path, value) => {
-          if (path === 'port') return 4000;
-          return value;
-        }),
-      };
-
-      // Access the kernel from the config instance itself
-      const kernel = config.getKernel();
-      kernel.getPlugin = jest.fn(() => mockPlugin);
-      kernel.plugins.listInstalled = jest.fn(() => ['test-plugin']);
-
-      expect(config.get('port')).toBe(4000);
-      expect(mockPlugin.onGet).toHaveBeenCalledWith('port', 3000);
-    });
-
-    it('should handle plugin errors gracefully', () => {
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
-
-      const mockPlugin = {
-        name: 'error-plugin',
-        onGet: jest.fn(() => {
-          throw new Error('Plugin error');
-        }),
-      };
-
-      const kernel = config.getKernel();
-      kernel.getPlugin = jest.fn(() => mockPlugin);
-      kernel.plugins.listInstalled = jest.fn(() => ['error-plugin']);
-
-      expect(config.get('port')).toBe(3000); // Should return original value
-      expect(consoleSpy).toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
+  it('treats an empty document as an empty object', async () => {
+    write('app.config.yaml', '');
+    const config = await loadConfig({ name: 'app', cwd: dir, defaults: { a: 1 } });
+    expect(config.toObject()).toEqual({ a: 1 });
   });
 
-  describe('set', () => {
-    it('should set value at path', () => {
-      config.set('port', 4000);
-      expect((config as any).data.port).toBe(4000);
+  it('validates the environment against `environments`', async () => {
+    write('app.config.json', '{}');
+    const error = await loadConfig({
+      name: 'app',
+      cwd: dir,
+      env: 'prod',
+      environments: ['development', 'production'],
+    }).catch((caught: unknown) => caught);
 
-      config.set('database.host', 'remote');
-      expect((config as any).data.database.host).toBe('remote');
-    });
-
-    it('should create nested objects', () => {
-      config.set('new.nested.key', 'value');
-      expect((config as any).data.new.nested.key).toBe('value');
-    });
-
-    it('should call plugin onSet hooks', () => {
-      const mockPlugin = {
-        name: 'test-plugin',
-        onSet: jest.fn((path, value) => {
-          if (path === 'port') return 5000;
-          return value;
-        }),
-      };
-
-      const kernel = config.getKernel();
-      kernel.getPlugin = jest.fn(() => mockPlugin);
-      kernel.plugins.listInstalled = jest.fn(() => ['test-plugin']);
-
-      config.set('port', 4000);
-      expect((config as any).data.port).toBe(5000);
-    });
-
-    it('should handle plugin errors gracefully', () => {
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
-
-      const mockPlugin = {
-        name: 'error-plugin',
-        onSet: jest.fn(() => {
-          throw new Error('Plugin error');
-        }),
-      };
-
-      const kernel = config.getKernel();
-      kernel.getPlugin = jest.fn(() => mockPlugin);
-      kernel.plugins.listInstalled = jest.fn(() => ['error-plugin']);
-
-      config.set('port', 4000);
-      expect(consoleSpy).toHaveBeenCalled();
-
-      consoleSpy.mockRestore();
-    });
+    expect(error).toBeInstanceOf(ConfigError);
+    expect((error as ConfigError).code).toBe('INVALID_ENVIRONMENT');
   });
 
-  describe('has', () => {
-    beforeEach(() => {
-      (config as any).data = {
-        port: 3000,
-        database: {
-          host: 'localhost',
-        },
-      };
-    });
-
-    it('should return true for existing paths', () => {
-      expect(config.has('port')).toBe(true);
-      expect(config.has('database.host')).toBe(true);
-    });
-
-    it('should return false for non-existent paths', () => {
-      expect(config.has('nonexistent')).toBe(false);
-      expect(config.has('database.port')).toBe(false);
-    });
+  it('defaults the environment to NODE_ENV', async () => {
+    write('app.config.json', JSON.stringify({ mode: 'base' }));
+    write('app.config.test.json', JSON.stringify({ mode: 'test' }));
+    const config = await loadConfig({ name: 'app', cwd: dir });
+    expect(config.get('mode')).toBe(process.env.NODE_ENV === 'test' ? 'test' : 'base');
   });
 
-  describe('delete', () => {
-    beforeEach(() => {
-      (config as any).data = {
-        port: 3000,
-        database: {
-          host: 'localhost',
-        },
-      };
-    });
-
-    it('should delete value at path', () => {
-      expect(config.delete('port')).toBe(true);
-      expect((config as any).data.port).toBeUndefined();
-    });
-
-    it('should delete nested value', () => {
-      expect(config.delete('database.host')).toBe(true);
-      expect((config as any).data.database.host).toBeUndefined();
-    });
-
-    it('should return false for non-existent path', () => {
-      expect(config.delete('nonexistent')).toBe(false);
-    });
+  it('enforces required fields', async () => {
+    write('app.config.json', JSON.stringify({ db: {} }));
+    await expect(loadConfig({ name: 'app', cwd: dir, required: ['db.host'] })).rejects.toBeInstanceOf(
+      RequiredFieldError
+    );
   });
 
-  describe('toObject', () => {
-    it('should return config as object', () => {
-      (config as any).data = { port: 3000, host: 'localhost' };
-
-      const obj = config.toObject();
-
-      expect(obj).toEqual({ port: 3000, host: 'localhost' });
-    });
-
-    it('should return a deep clone', () => {
-      (config as any).data = { nested: { value: 1 } };
-
-      const obj = config.toObject() as { nested: { value: number } };
-      obj.nested.value = 2;
-
-      expect((config as any).data.nested.value).toBe(1);
-    });
+  it('rejects an empty name', () => {
+    expect(() => createConfigInstance({ name: '' })).toThrow('non-empty string');
   });
 
-  describe('toJSON', () => {
-    it('should return config as JSON string', () => {
-      (config as any).data = { port: 3000 };
+  it('uses merge strategies from options or the merge plugin', async () => {
+    write('app.config.json', JSON.stringify({ list: [1, 2] }));
+    write('app.config.local.json', JSON.stringify({ list: [2, 3] }));
 
-      const json = config.toJSON();
+    const fromOptions = await loadConfig({ name: 'app', cwd: dir, mergeStrategy: { arrays: 'unique' } });
+    expect(fromOptions.get('list')).toEqual([1, 2, 3]);
 
-      expect(json).toBe('{\n  "port": 3000\n}');
+    const fromPlugin = await loadConfig({
+      name: 'app',
+      cwd: dir,
+      plugins: [mergePlugin({ default: 'merge', arrays: 'append' })],
     });
-
-    it('should be parseable', () => {
-      (config as any).data = { port: 3000, host: 'localhost' };
-
-      const json = config.toJSON();
-      const parsed = JSON.parse(json);
-
-      expect(parsed).toEqual({ port: 3000, host: 'localhost' });
-    });
-  });
-
-  describe('reload', () => {
-    it('should reload configuration', async () => {
-      (config as any).data = { port: 3000 };
-
-      const reloadSpy = jest.spyOn(config as any, 'load').mockResolvedValue(undefined);
-
-      await config.reload();
-
-      expect(reloadSpy).toHaveBeenCalled();
-    });
-
-    it('should emit reload event', async () => {
-      (config as any).data = { port: 3000 };
-
-      const handler = jest.fn();
-      config.on('reload', handler);
-
-      jest.spyOn(config as any, 'load').mockImplementation(() => {
-        (config as any).data = { port: 4000 };
-      });
-
-      await config.reload();
-
-      expect(handler).toHaveBeenCalledWith(
-        expect.objectContaining({
-          oldData: { port: 3000 },
-          newData: { port: 4000 },
-        })
-      );
-    });
-  });
-
-  describe('on', () => {
-    it('should register event handler', () => {
-      const handler = jest.fn();
-      config.on('change', handler);
-
-      (config as any).emit('change', { test: 'data' });
-
-      expect(handler).toHaveBeenCalledWith({ test: 'data' });
-    });
-
-    it('should register multiple handlers', () => {
-      const handler1 = jest.fn();
-      const handler2 = jest.fn();
-
-      config.on('change', handler1);
-      config.on('change', handler2);
-
-      (config as any).emit('change', {});
-
-      expect(handler1).toHaveBeenCalled();
-      expect(handler2).toHaveBeenCalled();
-    });
-  });
-
-  describe('off', () => {
-    it('should remove event handler', () => {
-      const handler = jest.fn();
-      config.on('change', handler);
-      config.off('change', handler);
-
-      (config as any).emit('change', {});
-
-      expect(handler).not.toHaveBeenCalled();
-    });
-
-    it('should only remove specified handler', () => {
-      const handler1 = jest.fn();
-      const handler2 = jest.fn();
-
-      config.on('change', handler1);
-      config.on('change', handler2);
-      config.off('change', handler1);
-
-      (config as any).emit('change', {});
-
-      expect(handler1).not.toHaveBeenCalled();
-      expect(handler2).toHaveBeenCalled();
-    });
-  });
-
-  describe('watch', () => {
-    it('should start watching files', () => {
-      (config as any).configFiles = ['/path/to/config.yaml'];
-
-      config.watch();
-
-      expect((config as any).isWatching).toBe(true);
-    });
-
-    it('should emit watch:start event', () => {
-      const handler = jest.fn();
-      config.on('watch:start', handler);
-
-      (config as any).configFiles = [];
-      config.watch();
-
-      expect(handler).toHaveBeenCalled();
-    });
-
-    it('should not watch twice', () => {
-      const kernel = config.getKernel();
-      const watchFileSpy = jest.fn();
-      kernel.fs.watchFile = watchFileSpy;
-
-      (config as any).configFiles = ['/file1.yaml'];
-
-      config.watch();
-      config.watch();
-
-      expect(watchFileSpy).toHaveBeenCalledTimes(1);
-    });
-
-    it('should watch all config files', () => {
-      const kernel = config.getKernel();
-      const watchFileSpy = jest.fn();
-      kernel.fs.watchFile = watchFileSpy;
-
-      (config as any).configFiles = ['/file1.yaml', '/file2.yaml', '/file3.yaml'];
-
-      config.watch();
-
-      expect(watchFileSpy).toHaveBeenCalledTimes(3);
-    });
-  });
-
-  describe('unwatch', () => {
-    it('should stop watching files', () => {
-      const kernel = config.getKernel();
-      const closeSpy = jest.fn();
-      kernel.fs.close = closeSpy;
-
-      (config as any).isWatching = true;
-
-      config.unwatch();
-
-      expect(closeSpy).toHaveBeenCalled();
-      expect((config as any).isWatching).toBe(false);
-    });
-
-    it('should emit watch:stop event', () => {
-      const handler = jest.fn();
-      config.on('watch:stop', handler);
-
-      const kernel = config.getKernel();
-      kernel.fs.close = jest.fn();
-
-      (config as any).isWatching = true;
-
-      config.unwatch();
-
-      expect(handler).toHaveBeenCalled();
-    });
-
-    it('should handle unwatch when not watching', () => {
-      expect(() => config.unwatch()).not.toThrow();
-    });
-  });
-
-  describe('use', () => {
-    it('should register plugin', () => {
-      const kernel = config.getKernel();
-      const useSpy = jest.fn();
-      kernel.plugins.use = useSpy;
-
-      const plugin = {
-        name: 'test-plugin',
-        version: '1.0.0',
-        install: jest.fn(),
-      };
-
-      config.use(plugin as any);
-
-      expect(useSpy).toHaveBeenCalledWith(plugin);
-    });
-  });
-
-  describe('plugins', () => {
-    it('should list registered plugins', () => {
-      const kernel = config.getKernel();
-      kernel.plugins.listInstalled = jest.fn(() => ['plugin1', 'plugin2']);
-
-      const plugins = config.plugins();
-
-      expect(plugins).toEqual(['plugin1', 'plugin2']);
-    });
-  });
-
-  describe('getKernel', () => {
-    it('should return kernel instance', () => {
-      const kernel = config.getKernel();
-
-      expect(kernel).toBeDefined();
-      expect(kernel.plugins).toBeDefined();
-      expect(kernel.fs).toBeDefined();
-    });
-  });
-
-  describe('load', () => {
-    it('should load config files', async () => {
-      mockedFindConfigFiles.mockReturnValue(['/config.yaml']);
-
-      const mockParser = {
-        parse: jest.fn(() => ({ port: 3000 })),
-      };
-
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
-
-      const options: LoadOptions = {
-        name: 'test-app',
-        env: 'development',
-      };
-
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-      kernel.fs.readFile = jest.fn().mockResolvedValue('port: 3000');
-
-      await configInstance.load();
-
-      expect(kernel.fs.readFile).toHaveBeenCalled();
-    });
-
-    it('should apply defaults', async () => {
-      mockedFindConfigFiles.mockReturnValue([]);
-
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/config.yaml'],
-        defaults: { port: 3000, host: 'localhost' },
-      };
-
-      const mockParser = { parse: jest.fn(() => ({})) };
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
-
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-      kernel.fs.readFile = jest.fn().mockResolvedValue('{}');
-
-      await configInstance.load();
-
-      expect((configInstance as any).data.port).toBe(3000);
-      expect((configInstance as any).data.host).toBe('localhost');
-    });
-
-    it('should throw error if no config files found and no paths provided', async () => {
-      const options: LoadOptions = {
-        name: 'test-app',
-      };
-
-      mockedFindConfigFiles.mockReturnValue([]);
-
-      const configInstance = new ConfigImpl(options);
-
-      await expect(configInstance.load()).rejects.toThrow();
-    });
-
-    it('should use explicit paths when provided', async () => {
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/custom/config.yaml'],
-      };
-
-      mockedFindConfigFiles.mockReturnValue([]);
-
-      const mockParser = { parse: jest.fn(() => ({})) };
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
-
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-      kernel.fs.readFile = jest.fn().mockResolvedValue('port: 3000');
-
-      await configInstance.load();
-
-      expect(kernel.fs.readFile).toHaveBeenCalledWith('/custom/config.yaml');
-    });
-
-    it('should merge multiple config files', async () => {
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/config1.yaml', '/config2.yaml'],
-      };
-
-      mockedFindConfigFiles.mockReturnValue([]);
-
-      const mockParser = {
-        parse: jest.fn((content) => {
-          if (content === 'port: 3000') return { port: 3000 };
-          return { host: 'localhost' };
-        }),
-      };
-
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
-
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-      kernel.fs.readFile = jest.fn()
-        .mockResolvedValueOnce('port: 3000')
-        .mockResolvedValueOnce('host: localhost');
-
-      await configInstance.load();
-
-      // Both values should be present after merge
-      expect((configInstance as any).data).toBeDefined();
-    });
-
-    it('should validate required fields', async () => {
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/config.yaml'],
-        required: ['port', 'host'],
-      };
-
-      mockedFindConfigFiles.mockReturnValue([]);
-
-      const mockParser = { parse: jest.fn(() => ({ port: 3000 })) };
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
-
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-      kernel.fs.readFile = jest.fn().mockResolvedValue('port: 3000');
-
-      await expect(configInstance.load()).rejects.toThrow();
-    });
-
-    it('should pass validation when all required fields present', async () => {
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/config.yaml'],
-        required: ['port'],
-      };
-
-      mockedFindConfigFiles.mockReturnValue([]);
-
-      const mockParser = { parse: jest.fn(() => ({ port: 3000 })) };
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
-
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-      kernel.fs.readFile = jest.fn().mockResolvedValue('port: 3000');
-
-      await expect(configInstance.load()).resolves.not.toThrow();
-    });
+    expect(fromPlugin.get('list')).toEqual([1, 2, 2, 3]);
   });
 });
 
-describe('createConfigInstance', () => {
-  it('should create ConfigImpl instance', () => {
-    const options: LoadOptions = {
-      name: 'test-app',
-    };
+describe('environment variable overrides', () => {
+  it('overrides values using the default prefix and coerces to the existing type', async () => {
+    write('my-app.config.json', JSON.stringify({ port: 1, debug: false, db: { host: 'a', maxConnections: 5 } }));
+    setEnv('MY_APP_PORT', '8080');
+    setEnv('MY_APP_DEBUG', 'yes');
+    setEnv('MY_APP_DB__HOST', 'db.internal');
+    setEnv('MY_APP_DB__MAX_CONNECTIONS', '20');
+    setEnv('MY_APP_FEATURE__NEW', 'true');
 
-    const config = createConfigInstance(options);
+    const config = await loadConfig({ name: 'my-app', cwd: dir });
 
-    expect(config).toBeInstanceOf(ConfigImpl);
+    expect(config.toObject()).toEqual({
+      port: 8080,
+      debug: true,
+      db: { host: 'db.internal', maxConnections: 20 },
+      feature: { new: true },
+    });
   });
 
-  it('should pass options to ConfigImpl', () => {
-    const options: LoadOptions = {
-      name: 'myapp',
-      env: 'production',
-      defaults: { key: 'value' },
-    };
+  it('reads prefixed variables from .env files, with process.env taking precedence', async () => {
+    write('app.config.json', JSON.stringify({ port: 1, host: 'h' }));
+    write('.env', 'APP_PORT=2\nAPP_HOST=from-dotenv\nUNRELATED=1\n');
+    setEnv('APP_HOST', 'from-process');
 
-    const config = createConfigInstance(options);
+    const config = await loadConfig({ name: 'app', cwd: dir });
 
-    expect(config).toBeInstanceOf(ConfigImpl);
+    expect(config.toObject()).toEqual({ port: 2, host: 'from-process' });
+  });
+
+  it('supports custom prefixes and separators, and can be disabled', async () => {
+    write('app.config.json', JSON.stringify({ db: { host: 'a' } }));
+    setEnv('CUSTOM_DB_HOST', 'b');
+    setEnv('APP_DB__HOST', 'c');
+
+    const custom = await loadConfig({ name: 'app', cwd: dir, envPrefix: 'CUSTOM_', envSeparator: '_' });
+    expect(custom.get('db.host')).toBe('b');
+
+    const disabled = await loadConfig({ name: 'app', cwd: dir, envPrefix: false });
+    expect(disabled.get('db.host')).toBe('a');
+  });
+
+  it('fails fast when a value cannot be coerced', async () => {
+    write('app.config.json', JSON.stringify({ port: 1 }));
+    setEnv('APP_PORT', 'eighty');
+
+    const error = await loadConfig({ name: 'app', cwd: dir }).catch((caught: unknown) => caught);
+    expect((error as ConfigError).code).toBe('ENV_COERCION');
+  });
+
+  it('cannot pollute Object.prototype', async () => {
+    write('app.config.json', '{}');
+    setEnv('APP___PROTO____POLLUTED', 'yes');
+    setEnv('APP_CONSTRUCTOR__PROTOTYPE__POLLUTED', 'yes');
+
+    await loadConfig({ name: 'app', cwd: dir });
+
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });
 
-describe('ConfigImpl edge cases', () => {
-  let config: InstanceType<typeof ConfigImpl>;
+describe('plugins', () => {
+  it('installs plugins from options and runs load hooks in order', async () => {
+    write('app.config.json', JSON.stringify({ value: 1 }));
+    const calls: string[] = [];
+    const plugin: ConfigPlugin = {
+      name: 'probe',
+      version: '1.0.0',
+      install: () => calls.push('install'),
+      onBeforeLoad: options => {
+        calls.push('beforeLoad');
+        return { ...options, defaults: { injected: true } };
+      },
+      onAfterParse: (data, format) => {
+        calls.push(`afterParse:${format}`);
+        return { ...(data as object), parsed: true };
+      },
+      onAfterMerge: config => {
+        calls.push('afterMerge');
+        return { ...(config as object), merged: true };
+      },
+    };
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockedFindConfigFiles.mockReturnValue([]);
-    config = new ConfigImpl({ name: 'test-app' });
+    const config = await loadConfig({ name: 'app', cwd: dir, plugins: [plugin] });
+
+    expect(config.plugins()).toEqual(['probe']);
+    expect(calls).toEqual(['install', 'beforeLoad', 'afterParse:json', 'afterMerge']);
+    expect(config.toObject()).toEqual({ injected: true, value: 1, parsed: true, merged: true });
   });
 
-  describe('load - error handling', () => {
-    it('should warn when no parser found for file', async () => {
-      const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
+  it('keeps data when hooks return undefined and rejects non-object results', async () => {
+    write('app.config.json', JSON.stringify({ value: 1 }));
+    const quiet: ConfigPlugin = { name: 'quiet', version: '1', install() {}, onAfterMerge: () => undefined };
+    expect((await loadConfig({ name: 'app', cwd: dir, plugins: [quiet] })).get('value')).toBe(1);
 
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/config.unknown'],
-      };
-
-      mockedParserRegistry.detect = jest.fn(() => undefined);
-
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-      kernel.fs.readFile = jest.fn().mockResolvedValue('content');
-
-      await configInstance.load();
-
-      expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining('No parser found'));
-      consoleWarnSpy.mockRestore();
-    });
-
-    it('should skip missing files during load', async () => {
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/config.yaml'],
-      };
-
-      const mockParser = { parse: jest.fn(() => ({})) };
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
-
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-
-      const ConfigNotFoundError = (await import('../errors.js')).ConfigNotFoundError;
-      kernel.fs.readFile = jest.fn().mockRejectedValue(new ConfigNotFoundError('/config.yaml'));
-
-      await configInstance.load();
-
-      expect((configInstance as any).data).toBeDefined();
-    });
-
-    it('should log error for other file read errors', async () => {
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
-
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/config.yaml'],
-      };
-
-      const mockParser = { parse: jest.fn(() => ({})) };
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
-
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-      kernel.fs.readFile = jest.fn().mockRejectedValue(new Error('Read error'));
-
-      await configInstance.load();
-
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Error loading config'),
-        expect.any(Error)
-      );
-      consoleErrorSpy.mockRestore();
-    });
+    const broken: ConfigPlugin = { name: 'broken', version: '1', install() {}, onAfterMerge: () => 42 };
+    await expect(loadConfig({ name: 'app', cwd: dir, plugins: [broken] })).rejects.toBeInstanceOf(PluginError);
   });
 
-  describe('plugins - onAfterMerge hooks', () => {
-    it('should call plugin onAfterMerge hooks', async () => {
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/config.yaml'],
-      };
+  it('propagates plugin failures as PluginError and notifies onError', async () => {
+    write('app.config.json', '{}');
+    const onError = jest.fn();
+    const plugin: ConfigPlugin = {
+      name: 'failing',
+      version: '1',
+      install() {},
+      onError,
+      onAfterMerge: () => {
+        throw new Error('nope');
+      },
+    };
 
-      const mockParser = { parse: jest.fn(() => ({ value: 1 })) };
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
+    const error = await loadConfig({ name: 'app', cwd: dir, plugins: [plugin] }).catch((caught: unknown) => caught);
 
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-      kernel.fs.readFile = jest.fn().mockResolvedValue('value: 1');
-      kernel.plugins.listInstalled = jest.fn(() => ['test-plugin']);
-
-      const mockPlugin = {
-        name: 'test-plugin',
-        onAfterMerge: jest.fn((data) => ({ ...data, transformed: true })),
-      };
-      kernel.getPlugin = jest.fn(() => mockPlugin);
-
-      await configInstance.load();
-
-      expect(mockPlugin.onAfterMerge).toHaveBeenCalled();
-    });
-
-    it('should log error if plugin onAfterMerge throws', async () => {
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
-
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/config.yaml'],
-      };
-
-      const mockParser = { parse: jest.fn(() => ({ value: 1 })) };
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
-
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-      kernel.fs.readFile = jest.fn().mockResolvedValue('value: 1');
-      kernel.plugins.listInstalled = jest.fn(() => ['test-plugin']);
-
-      const mockPlugin = {
-        name: 'test-plugin',
-        onAfterMerge: jest.fn(() => { throw new Error('Plugin error'); }),
-      };
-      kernel.getPlugin = jest.fn(() => mockPlugin);
-
-      await configInstance.load();
-
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Error in plugin'),
-        expect.any(Error)
-      );
-      consoleErrorSpy.mockRestore();
-    });
+    expect(error).toBeInstanceOf(PluginError);
+    expect((error as PluginError).message).toContain("Plugin 'failing' failed in onAfterMerge: nope");
+    expect(onError).toHaveBeenCalled();
   });
 
-  describe('file watching - handleFileChange', () => {
-    it('should handle file change and emit change event', async () => {
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/config.yaml'],
-      };
+  it('enforces validation schemas (previously swallowed)', async () => {
+    write('app.config.json', JSON.stringify({ port: 70000, mode: 'fast' }));
 
-      const mockParser = { parse: jest.fn(() => ({ value: 1 })) };
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
+    const error = await loadConfig({
+      name: 'app',
+      cwd: dir,
+      plugins: [
+        validationPlugin({
+          schema: {
+            type: 'object',
+            required: ['port', 'host'],
+            properties: {
+              port: { type: 'integer', minimum: 1, maximum: 65535 },
+              mode: { enum: ['safe', 'strict'] },
+              timeout: { type: 'number' },
+            },
+          },
+        }),
+      ],
+    }).catch((caught: unknown) => caught);
 
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-      kernel.fs.readFile = jest.fn().mockResolvedValue('value: 1');
+    expect(error).toBeInstanceOf(ValidationError);
+    expect((error as ValidationError).errors.map(issue => issue.path).sort()).toEqual(['host', 'mode', 'port']);
+  });
 
-      await configInstance.load();
+  it('interpolates references and decrypts secrets', async () => {
+    const secret = encrypt('s3cret', 'key-123');
+    write(
+      'app.config.json',
+      JSON.stringify({
+        db: { host: 'db', port: 5432, password: secret },
+        url: 'postgres://${db.host}:${db.port}',
+        port: '${db.port}',
+        home: '${env:OXOG_TEST_HOME:-/home}',
+      })
+    );
 
-      const changeHandler = jest.fn();
-      configInstance.on('change', changeHandler);
+    const config = await loadConfig({
+      name: 'app',
+      cwd: dir,
+      plugins: [interpolationPlugin(), encryptionPlugin({ key: 'key-123' })],
+    });
 
-      // Simulate file change
-      await (configInstance as any).handleFileChange({
-        path: '/config.yaml',
-        type: 'change',
-        timestamp: Date.now(),
+    expect(config.get('url')).toBe('postgres://db:5432');
+    expect(config.get('port')).toBe(5432);
+    expect(config.get('home')).toBe('/home');
+    expect(config.get('db.password')).toBe('s3cret');
+  });
+
+  it('reports a wrong decryption key', async () => {
+    write('app.config.json', JSON.stringify({ secret: encrypt('x', 'right') }));
+    await expect(
+      loadConfig({ name: 'app', cwd: dir, plugins: [encryptionPlugin({ key: 'wrong' })] })
+    ).rejects.toBeInstanceOf(EncryptionError);
+  });
+
+  it('runs onGet and onSet hooks and propagates their errors', () => {
+    const config = createConfig({ a: 1 }, [
+      {
+        name: 'upper',
+        version: '1',
+        install() {},
+        onGet: (_path, value) => (typeof value === 'string' ? value.toUpperCase() : value),
+        onSet: (path, value) => {
+          if (path === 'locked') throw new Error('locked');
+          return value;
+        },
+      },
+    ]);
+
+    config.set('b', 'hello');
+    expect(config.get('b')).toBe('HELLO');
+    expect(() => config.set('locked', 1)).toThrow(PluginError);
+  });
+});
+
+describe('API', () => {
+  it('serializes with JSON.stringify and returns deep copies', () => {
+    const config = createConfig({ db: { host: 'a' } });
+    expect(JSON.parse(JSON.stringify(config))).toEqual({ db: { host: 'a' } });
+
+    const copy = config.toObject();
+    copy.db.host = 'changed';
+    expect(config.get('db.host')).toBe('a');
+  });
+
+  it('supports has, delete and defaults on get', () => {
+    const config = createConfig({ a: { b: 1 } });
+    expect(config.has('a.b')).toBe(true);
+    expect(config.has('toString')).toBe(false);
+    expect(config.delete('a.b')).toBe(true);
+    expect(config.has('a.b')).toBe(false);
+    expect(config.get('a.b', 5)).toBe(5);
+  });
+
+  it('types dot paths from the configuration shape', () => {
+    const config = createConfig({ db: { host: 'a', port: 1 }, tags: ['x'] });
+    const host: string = config.get('db.host');
+    const port: number = config.get('db.port');
+    const tags: string[] = config.get('tags');
+    expect([host, port, tags]).toEqual(['a', 1, ['x']]);
+    expect(defineConfig({ port: 1 })).toEqual({ port: 1 });
+  });
+
+  it('createConfig copies its input and reload restores it', async () => {
+    const data = { port: 1 };
+    const config = createConfig(data);
+    config.set('port', 2);
+    expect(data.port).toBe(1);
+
+    await config.reload();
+    expect(config.get('port')).toBe(1);
+  });
+
+  it('keeps the previous configuration when reload fails', async () => {
+    const file = write('app.config.json', JSON.stringify({ port: 1 }));
+    const config = await loadConfig({ name: 'app', cwd: dir });
+
+    writeFileSync(file, '{ broken');
+    await expect(config.reload()).rejects.toBeInstanceOf(ParseError);
+    expect(config.get('port')).toBe(1);
+  });
+
+  it('emits reload with the previous and new data', async () => {
+    const file = write('app.config.json', JSON.stringify({ port: 1 }));
+    const config = await loadConfig({ name: 'app', cwd: dir });
+    const handler = jest.fn();
+    config.on('reload', handler);
+
+    writeFileSync(file, JSON.stringify({ port: 2 }));
+    await config.reload();
+
+    expect(handler).toHaveBeenCalledWith({ oldData: { port: 1 }, newData: { port: 2 } });
+    config.off('reload', handler);
+    await config.reload();
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes handler failures to error listeners or process warnings', async () => {
+    const config = createConfig({});
+    const warning = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    try {
+      config.on('reload', () => {
+        throw new Error('handler failed');
       });
+      await config.reload();
+      expect(warning).toHaveBeenCalledWith(expect.stringContaining('handler failed'));
 
-      expect(changeHandler).toHaveBeenCalled();
-    });
-
-    it('should emit error event if reload fails', async () => {
-      const options: LoadOptions = {
-        name: 'test-app',
-        paths: ['/config.yaml'],
-        required: ['must_exist'],
-      };
-
-      const mockParser = { parse: jest.fn(() => ({ value: 1 })) };
-      mockedParserRegistry.detect = jest.fn(() => mockParser as any);
-
-      const configInstance = new ConfigImpl(options);
-      const kernel = configInstance.getKernel();
-
-      // First load succeeds with required field
-      kernel.fs.readFile = jest.fn().mockResolvedValue('must_exist: true');
-      mockParser.parse = jest.fn(() => ({ must_exist: true }));
-
-      await configInstance.load();
-
-      const errorHandler = jest.fn();
-      configInstance.on('error', errorHandler);
-
-      // Second load fails - missing required field
-      mockParser.parse = jest.fn(() => ({ value: 1 })); // missing must_exist
-
-      await (configInstance as any).handleFileChange({
-        path: '/config.yaml',
-        type: 'change',
-        timestamp: Date.now(),
-      });
-
-      expect(errorHandler).toHaveBeenCalled();
-    });
+      const onError = jest.fn();
+      config.on('error', onError);
+      await config.reload();
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'handler failed' }));
+    } finally {
+      warning.mockRestore();
+    }
   });
 
-  describe('event handling - error in handler', () => {
-    it('should log error if event handler throws', () => {
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
+  it('exposes the kernel', () => {
+    const config = new ConfigImpl({ name: 'app' });
+    expect(config.getKernel().context.name).toBe('app');
+  });
+});
 
-      const throwingHandler = jest.fn(() => {
-        throw new Error('Handler error');
+describe('watching', () => {
+  it('emits one change event per changed path', async () => {
+    const file = write('app.config.json', JSON.stringify({ port: 1, db: { host: 'a', user: 'u' } }));
+    const config = await loadConfig({ name: 'app', cwd: dir, watch: true, watchOptions: { debounce: 20 } });
+    const events: ConfigChangeEvent[] = [];
+    const started = jest.fn();
+    config.on('watch:start', started);
+
+    try {
+      const done = waitFor<void>(resolve => {
+        config.on('change', event => {
+          events.push(event);
+          if (events.length === 2) resolve();
+        });
       });
+      writeFileSync(file, JSON.stringify({ port: 2, db: { host: 'b', user: 'u' } }));
+      await done;
 
-      config.on('watch:start', throwingHandler);
+      expect(events.map(event => [event.path, event.oldValue, event.newValue])).toEqual([
+        ['port', 1, 2],
+        ['db.host', 'a', 'b'],
+      ]);
+      expect(events[0]!.file).toBe(file);
+    } finally {
+      config.unwatch();
+    }
+  });
 
-      (config as any).configFiles = [];
-      config.watch();
+  it('keeps watching after an atomic replace and reports errors', async () => {
+    const file = write('app.config.json', JSON.stringify({ port: 1 }));
+    const config = await loadConfig({ name: 'app', cwd: dir, plugins: [watchPlugin({ debounce: 20 })] });
 
-      expect(throwingHandler).toHaveBeenCalled();
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Error in event handler'),
-        expect.any(Error)
-      );
-      consoleErrorSpy.mockRestore();
+    try {
+      const failed = waitFor<unknown>(resolve => config.on('error', resolve));
+      writeFileSync(file, '{ broken');
+      expect(await failed).toBeInstanceOf(ParseError);
+      expect(config.get('port')).toBe(1);
+
+      const changed = waitFor<ConfigChangeEvent>(resolve => config.on('change', resolve));
+      const temp = write('tmp.json', JSON.stringify({ port: 3 }));
+      renameSync(temp, file);
+      expect((await changed).newValue).toBe(3);
+
+      const again = waitFor<ConfigChangeEvent>(resolve => config.on('change', resolve));
+      writeFileSync(file, JSON.stringify({ port: 4 }));
+      expect((await again).newValue).toBe(4);
+    } finally {
+      config.unwatch();
+    }
+  });
+
+  it('calls plugin onChange hooks and reports their failures', async () => {
+    const file = write('app.config.json', JSON.stringify({ port: 1 }));
+    const seen: string[] = [];
+    const config = await loadConfig({
+      name: 'app',
+      cwd: dir,
+      watch: true,
+      watchOptions: { debounce: 20 },
+      plugins: [
+        { name: 'observer', version: '1', install() {}, onChange: event => void seen.push(event.path) },
+        {
+          name: 'faulty',
+          version: '1',
+          install() {},
+          onChange: () => {
+            throw new Error('observer failed');
+          },
+        },
+      ],
     });
+
+    try {
+      const failed = waitFor<Error>(resolve => config.on('error', resolve));
+      writeFileSync(file, JSON.stringify({ port: 2 }));
+      const error = await failed;
+      expect(error).toBeInstanceOf(PluginError);
+      expect(error.message).toContain('observer failed');
+      expect(seen).toEqual(['port']);
+    } finally {
+      config.unwatch();
+    }
+  });
+
+  it('warns when an error has no listeners and when async handlers reject', async () => {
+    const file = write('app.config.json', JSON.stringify({ port: 1 }));
+    const warning = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    const config = await loadConfig({ name: 'app', cwd: dir, watch: true, watchOptions: { debounce: 20 } });
+    try {
+      const warned = waitFor<void>(resolve => {
+        warning.mockImplementation(() => resolve());
+      });
+      writeFileSync(file, '{ broken');
+      await warned;
+      expect(warning).toHaveBeenCalledWith(expect.stringContaining('Unhandled @oxog/config error'));
+
+      warning.mockClear();
+      const rejected = waitFor<void>(resolve => {
+        warning.mockImplementation(() => resolve());
+      });
+      config.on('reload', async () => {
+        throw new Error('async failure');
+      });
+      await config.reload().catch(() => undefined);
+      writeFileSync(file, JSON.stringify({ port: 5 }));
+      await config.reload();
+      await rejected;
+      expect(warning).toHaveBeenCalledWith(expect.stringContaining('async failure'));
+    } finally {
+      config.unwatch();
+      warning.mockRestore();
+    }
+  });
+
+  it('watch and unwatch are idempotent and emit lifecycle events', async () => {
+    write('app.config.json', '{}');
+    const config = await loadConfig({ name: 'app', cwd: dir });
+    const start = jest.fn();
+    const stop = jest.fn();
+    config.on('watch:start', start);
+    config.on('watch:stop', stop);
+
+    config.watch();
+    config.watch();
+    config.unwatch();
+    config.unwatch();
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 });

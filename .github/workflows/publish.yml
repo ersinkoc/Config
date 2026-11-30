@@ -1,43 +1,64 @@
 name: Publish to npm
 
+# Publishes with npm Trusted Publishing (OIDC): no NPM_TOKEN secret is used.
+# One-time setup on npmjs.com → package → Settings → Trusted Publisher:
+#   GitHub Actions · ersinkoc · Config · publish.yml
+#
+# Release: bump "version" in package.json, commit, then push a matching tag:
+#   git tag v2.0.0 && git push origin v2.0.0
+# or run this workflow manually with the version.
+
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
-        description: Version to publish
+        description: Version to publish (must match package.json)
         required: true
         type: string
 
 permissions:
   contents: read
-  id-token: write
+  id-token: write # OIDC for npm trusted publishing and provenance
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+
       - uses: actions/setup-node@v7.1.0
         with:
-          node-version: '26.x'
+          # Trusted publishing needs npm >= 11.5.1, bundled with Node 24.
+          node-version: '24.x'
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
+
       - name: Check the release version
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
         run: |
           node -e '
             const { version } = require("./package.json");
-            if (process.env.RELEASE_VERSION !== version) {
-              console.error("The requested version must match package.json (" + version + ").");
-              process.exitCode = 1;
+            const requested = process.env.RELEASE_VERSION.replace(/^v/, "");
+            if (requested !== version) {
+              console.error(`Requested ${requested}, but package.json is ${version}.`);
+              process.exit(1);
             }
           '
+
       - run: npm ci
+
       - run: npm run prepublishOnly
+
       - name: Pack the verified build
         id: pack
         shell: bash
@@ -51,8 +72,12 @@ jobs:
             exit 1
           fi
           printf 'path=%s\n' "${archives[0]}" >> "$GITHUB_OUTPUT"
+
       - name: Publish the archive
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           RELEASE_ARCHIVE: ${{ steps.pack.outputs.path }}
-        run: npm publish "$RELEASE_ARCHIVE" --registry https://registry.npmjs.org --ignore-scripts --access public
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          tag=latest
+          case "$version" in *-*) tag=next ;; esac
+          npm publish "$RELEASE_ARCHIVE" --ignore-scripts --access public --provenance --tag "$tag"

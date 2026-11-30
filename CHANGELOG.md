@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Recommended release: **2.0.0** (several silent failures now throw).
+
+### Breaking
+
+- Parse and read errors throw `ParseError` / `ConfigNotFoundError` instead of being logged and skipped. The minified build had stripped those logs, so broken files previously produced partial configuration silently.
+- Plugin hook errors propagate (`PluginError`, or the original `ConfigError` such as `ValidationError`). Validation, required fields and decryption failures were previously swallowed.
+- Files listed in `paths` must exist.
+- `.env` files are environment sources: only entries with the env prefix are applied (`MYAPP_DATABASE__HOST` → `database.host`). Previously every `.env` key was merged into the configuration root.
+- Prefixed environment variables override configuration by default (`envPrefix` defaults to `NAME_`; pass `envPrefix: false` to disable).
+- `toJSON()` returns a plain object, so `JSON.stringify(config)` no longer double-encodes.
+- `createConfig()` copies its input and never reads files or environment variables; `defineConfig()` returns its argument's type.
+- Event handler types receive the event payload (`ConfigEventMap`) instead of the event name.
+
+### Added
+
+- Environment variable overrides with type coercion (`envPrefix`, `envSeparator`).
+- Typed dot paths: `config.get('database.port')` infers `number` (`ConfigPath`, `ConfigPathValue`).
+- `plugins`, `watch`, `watchOptions` (`debounce`, `persistent`) and `environments` load options now take effect.
+- `onBeforeLoad`, `onAfterParse`, `onChange` and `onError` plugin hooks are invoked.
+- Working `interpolationPlugin` (`${path}`, `${env:VAR}`, `${x:-fallback}`), `encryptionPlugin` (decrypts `ENC:` values) and `watchPlugin`.
+- `validationPlugin` supports `integer`, `enum`, `const`, `default`, numeric/string/array bounds, `pattern`, `format`, `additionalProperties`, `anyOf`/`oneOf`/`allOf`/`not`, and reports every issue with its path.
+- `change` events per changed path, `files()`, kernel `config:loaded` event, `diffPaths()` and `applyEnvOverrides()` utilities.
+- Configuration loads with only `defaults` when no files exist.
+
+### Fixed
+
+- YAML parser rewritten: mappings were returned as arrays of single-key objects.
+- TOML parser rewritten for TOML 1.0 (dates, arrays of tables, multi-line strings, redefinition rules).
+- Prototype pollution through `set()`, merging, parsed keys and environment variables.
+- Path-specific `replace` strategies for objects; `unique` array merging with `bigint` values.
+- `.env.<name>` files were discovered but never parsed.
+- Validation rejected missing optional properties.
+- `defaultsPlugin` fills nested defaults.
+- Failed reloads keep the previous configuration; watchers survive atomic file replacement; concurrent reloads are serialized.
+- Handler and watcher failures are reported via `error` events or `process.emitWarning` instead of stripped `console` calls.
+- Build no longer uses unsafe Terser transforms.
+
+### Deprecated
+
+- `cachePlugin()` has no effect; values are read from memory.
+
 ## [1.0.1] - 2026-11-30
 
 ### Added

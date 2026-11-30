@@ -4,7 +4,9 @@ export default defineConfig({
   entry: ['src/index.ts', 'src/plugins/index.ts'],
   format: ['cjs', 'esm'],
   dts: true,
-  splitting: false,
+  // Share one copy of the error classes and utilities between both entry points,
+  // so `instanceof` works across `@oxog/config` and `@oxog/config/plugins`.
+  splitting: true,
   sourcemap: true,
   clean: true,
   treeshake: {
@@ -13,34 +15,19 @@ export default defineConfig({
   },
   minify: 'terser',
   terserOptions: {
+    // Safe transforms only: no `unsafe*`/`pure_getters`, and console calls are kept.
     // Terser writes format-specific defaults into its nested option objects.
     get compress() {
-      return {
-        drop_console: true,
-        drop_debugger: true,
-        pure_funcs: ['console.log', 'console.info', 'console.debug'],
-        passes: 2,
-        dead_code: true,
-        conditionals: true,
-        booleans: true,
-        unused: true,
-        if_return: true,
-        join_vars: true,
-        collapse_vars: true,
-        reduce_vars: true,
-        warnings: false,
-        negate_iife: false,
-        pure_getters: true,
-        unsafe: true,
-        unsafe_comps: true,
-      };
+      return { passes: 2 };
     },
     get mangle() {
-      return { safari10: true };
+      return {};
     },
     format: {
       comments: false,
     },
+    // Keep class names readable in stack traces and `error.constructor.name`.
+    keep_classnames: true,
   },
   onSuccess: 'echo "✅ Build complete!"',
 });

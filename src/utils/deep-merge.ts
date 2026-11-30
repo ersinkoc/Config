@@ -2,6 +2,7 @@
  * Deep merge implementation with customizable strategies.
  */
 
+import { writeOwn } from './path.js';
 import type { MergeStrategy, MergeStrategyOptions } from '../types.js';
 
 /**
@@ -47,6 +48,16 @@ export function selectStrategy(
 }
 
 /**
+ * Structural identity of a value for de-duplication (bigint-safe; Dates compare by ISO string).
+ */
+function identityKey(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) => {
+    if (typeof item === 'bigint') return `${item}n`;
+    return item;
+  }) ?? String(value);
+}
+
+/**
  * Merges two arrays based on the specified strategy.
  *
  * @param target - Target array
@@ -77,32 +88,16 @@ export function mergeArrays(
       return [...source, ...target];
 
     case 'unique': {
-      const result: unknown[] = [...target];
-
-      for (const item of source) {
-        const isDuplicate = result.some(
-          (existing) =>
-            JSON.stringify(existing) === JSON.stringify(item)
-        );
-
-        if (!isDuplicate) {
+      const seen = new Set<string>();
+      const result: unknown[] = [];
+      for (const item of [...target, ...source]) {
+        const key = identityKey(item);
+        if (!seen.has(key)) {
+          seen.add(key);
           result.push(item);
         }
       }
-
-      // Also remove duplicates within source itself
-      const finalResult: unknown[] = [];
-      for (const item of result) {
-        const isFinalDuplicate = finalResult.some(
-          (existing) =>
-            JSON.stringify(existing) === JSON.stringify(item)
-        );
-        if (!isFinalDuplicate) {
-          finalResult.push(item);
-        }
-      }
-
-      return finalResult;
+      return result;
     }
 
     default:
@@ -184,21 +179,21 @@ export function deepMerge(
   const targetObj = target as Record<string, unknown>;
   const sourceObj = source as Record<string, unknown>;
 
+  // A path-specific strategy wins over the inherited one
+  const pathStrategy =
+    strategies?.paths && Object.hasOwn(strategies.paths, path) ? strategies.paths[path] : undefined;
+
   // If strategy is 'replace', return source
-  if (strategy === 'replace') {
+  if ((pathStrategy ?? strategy) === 'replace') {
     return { ...sourceObj };
   }
 
   // If strategy is 'merge', deep merge properties
   const result: Record<string, unknown> = { ...targetObj };
 
-  for (const key in sourceObj) {
-    if (!Object.hasOwn(sourceObj, key)) {
-      continue;
-    }
-
+  for (const key of Object.keys(sourceObj)) {
     const sourceValue = sourceObj[key];
-    const targetValue = targetObj[key];
+    const targetValue = Object.hasOwn(targetObj, key) ? targetObj[key] : undefined;
     const currentPath = path ? `${path}.${key}` : key;
 
     if (sourceValue === undefined) {
@@ -206,18 +201,18 @@ export function deepMerge(
     }
 
     if (sourceValue === null) {
-      result[key] = null;
+      writeOwn(result, key, null);
       continue;
     }
 
     if (targetValue === undefined) {
       // Target doesn't have this key, just add it
-      result[key] = sourceValue;
+      writeOwn(result, key, sourceValue);
       continue;
     }
 
     // Both have the key, recursively merge
-    result[key] = deepMerge(targetValue, sourceValue, strategy, currentPath, strategies);
+    writeOwn(result, key, deepMerge(targetValue, sourceValue, strategy, currentPath, strategies));
   }
 
   return result;

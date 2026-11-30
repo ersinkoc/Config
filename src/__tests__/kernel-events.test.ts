@@ -61,7 +61,7 @@ describe('EventBus', () => {
       const handler = jest.fn(() => {
         throw new Error('Handler error');
       });
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const consoleSpy = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
 
       eventBus.on('test:event', handler);
       expect(() => eventBus.emit('test:event', {})).not.toThrow();
@@ -78,7 +78,7 @@ describe('EventBus', () => {
         throw new Error('Error');
       });
       const handler3 = jest.fn();
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const consoleSpy = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
 
       eventBus.on('test', handler1);
       eventBus.on('test', handler2);
@@ -463,15 +463,12 @@ describe('EventBus', () => {
       expect(order).toEqual(['1', '2', '3', '1', '2']);
     });
 
-    it('should handle async error handlers', async () => {
-      // Note: Async errors in handlers are not caught by the emit function's try-catch
-      // because emit doesn't await the handler. This test documents that behavior.
+    it('should report rejected async handlers as process warnings', async () => {
       const handler = jest.fn(async () => {
         await Promise.resolve();
-        // Don't throw - async errors won't be caught
-        console.error('Async error occurred');
+        throw new Error('Async error occurred');
       });
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const consoleSpy = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
 
       eventBus.on('test', handler);
       eventBus.emit('test', {});
@@ -480,7 +477,7 @@ describe('EventBus', () => {
       await new Promise(resolve => setTimeout(resolve, 10));
 
       expect(handler).toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith('Async error occurred');
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Async error occurred'));
 
       consoleSpy.mockRestore();
     });

@@ -509,3 +509,26 @@ describe('Integration tests', () => {
     expect(result.features).toEqual(['logging', 'auth', 'debug']);
   });
 });
+
+describe('hardening', () => {
+  it('keeps __proto__ keys as data without changing prototypes', () => {
+    const source = JSON.parse('{"__proto__": {"polluted": true}, "a": {"__proto__": {"x": 1}}}');
+    const result = mergeConfigs([{ a: { b: 1 } }, source]);
+    expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+    expect(Object.keys(result)).toContain('__proto__');
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect((result.a as Record<string, unknown>).b).toBe(1);
+  });
+
+  it('honours path-specific replace for objects', () => {
+    const result = mergeConfigs(
+      [{ server: { tls: { cert: 'a', key: 'b' } } }, { server: { tls: { cert: 'c' } } }],
+      { paths: { 'server.tls': 'replace' } }
+    );
+    expect(result).toEqual({ server: { tls: { cert: 'c' } } });
+  });
+
+  it('de-duplicates arrays containing bigint values', () => {
+    expect(mergeArrays([1n, 2n], [2n, 3n], 'unique')).toEqual([1n, 2n, 3n]);
+  });
+});

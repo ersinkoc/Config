@@ -3,7 +3,9 @@
  */
 
 import { watch as fsWatch } from 'node:fs';
-import type { FileWatcher, FileWatchEvent } from '../types.js';
+import type { FileWatcher, FileWatchEvent, WatchOptions } from '../types.js';
+
+const DEFAULT_DEBOUNCE_MS = 300;
 
 /**
  * File watcher implementation.
@@ -26,19 +28,30 @@ export class ConfigFileWatcher implements FileWatcher {
    * });
    * ```
    */
-  watch(filePath: string, callback: (event: FileWatchEvent) => void): void {
+  watch(filePath: string, callback: (event: FileWatchEvent) => void, options: WatchOptions = {}): void {
     // Remove existing watcher if any
     this.unwatch(filePath);
 
-    try {
-      const watcher = fsWatch(filePath, (eventType) => {
-        this.handleFileChange(filePath, eventType, callback);
+    const debounce = options.debounce ?? DEFAULT_DEBOUNCE_MS;
+    const reportError = (error: unknown): void => {
+      callback({
+        type: 'error',
+        path: filePath,
+        timestamp: Date.now(),
+        metadata: { error },
       });
+    };
+
+    try {
+      const watcher = fsWatch(filePath, { persistent: options.persistent ?? true }, (eventType) => {
+        this.handleFileChange(filePath, eventType, callback, debounce);
+      });
+      watcher.on('error', reportError);
 
       this.watchers.set(filePath, watcher);
       this.callbacks.set(filePath, callback);
     } catch (error) {
-      console.error(`Failed to watch file ${filePath}:`, error);
+      reportError(error);
     }
   }
 
@@ -97,7 +110,8 @@ export class ConfigFileWatcher implements FileWatcher {
   private handleFileChange(
     filePath: string,
     eventType: string,
-    callback: (event: FileWatchEvent) => void
+    callback: (event: FileWatchEvent) => void,
+    debounce = DEFAULT_DEBOUNCE_MS
   ): void {
     // Clear existing debounce timer
     const existingTimer = this.debounceTimers.get(filePath);
@@ -105,7 +119,6 @@ export class ConfigFileWatcher implements FileWatcher {
       clearTimeout(existingTimer);
     }
 
-    // Set new debounce timer (300ms default)
     const timer = setTimeout(() => {
       const event: FileWatchEvent = {
         type: this.mapEventType(eventType),
@@ -116,12 +129,13 @@ export class ConfigFileWatcher implements FileWatcher {
         },
       };
 
+      this.debounceTimers.delete(filePath);
       try {
         callback(event);
       } catch (error) {
-        console.error('Error in file watch callback:', error);
+        process.emitWarning(`File watch callback failed for ${filePath}: ${String(error)}`);
       }
-    }, 300);
+    }, debounce);
 
     this.debounceTimers.set(filePath, timer);
   }

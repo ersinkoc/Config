@@ -65,11 +65,14 @@ export class EventBus implements EventBus {
   emit(event: string, data?: unknown): void {
     const eventHandlers = this.handlers.get(event);
     if (eventHandlers) {
-      for (const handler of eventHandlers) {
+      for (const handler of [...eventHandlers]) {
         try {
-          handler(data);
+          const result = handler(data);
+          if (result instanceof Promise) {
+            result.catch((error: unknown) => reportHandlerError(event, error));
+          }
         } catch (error) {
-          console.error(`Error in event handler for '${event}':`, error);
+          reportHandlerError(event, error);
         }
       }
     }
@@ -147,4 +150,8 @@ export class EventBus implements EventBus {
   eventNames(): string[] {
     return Array.from(this.handlers.keys());
   }
+}
+
+function reportHandlerError(event: string, error: unknown): void {
+  process.emitWarning(`Event handler for '${event}' failed: ${error instanceof Error ? error.message : String(error)}`);
 }

@@ -38,9 +38,6 @@ module.exports = {
     '!src/**/*.test.ts',
     '!src/**/*.spec.ts',
     '!src/**/__tests__/**',
-    // Exclude complex custom parsers (YAML and TOML have custom implementations with many edge cases)
-    '!src/parsers/yaml.ts',
-    '!src/parsers/toml.ts',
   ],
   coverageThreshold: {
     global: {
@@ -54,24 +51,4 @@ module.exports = {
   verbose: false,
   testTimeout: 10000,
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
-  globals: {
-    'ts-jest': {
-      tsconfig: {
-        jsx: 'react',
-        esModuleInterop: true,
-        allowSyntheticDefaultImports: true,
-        target: 'ES2020',
-        module: 'ESNext',
-        moduleResolution: 'node',
-        skipLibCheck: true,
-        strict: false,
-        noEmit: true,
-        resolveJsonModule: true,
-        allowJs: true,
-        verbatimModuleSyntax: false,
-        types: ['node', 'jest'],
-        isolatedModules: false,
-      },
-    },
-  },
 };

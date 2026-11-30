@@ -30,6 +30,11 @@ export type {
   ConfigParser,
   MergeStrategy,
   EventHandler,
+  ConfigEventHandler,
+  ConfigEventMap,
+  ConfigReloadEvent,
+  ConfigPath,
+  ConfigPathValue,
 } from './types.js';
 
 // Re-export errors
@@ -44,7 +49,8 @@ export {
 } from './errors.js';
 
 // Re-export utilities
-export { get, set, has, deletePath, deepClone, getAllPaths } from './utils/path.js';
+export { get, set, has, deletePath, deepClone, getAllPaths, diffPaths } from './utils/path.js';
+export { applyEnvOverrides, coerceEnvValue, defaultEnvPrefix } from './utils/env-overrides.js';
 export { merge, mergeConfigs, selectStrategy, mergeArrays } from './utils/deep-merge.js';
 export {
   readFile,
@@ -87,8 +93,8 @@ export { ConfigImpl, createConfigInstance } from './config.js';
 // Main API Functions
 //==============================================================================
 
-import { createConfigInstance } from './config.js';
-import type { LoadOptions, Config } from './types.js';
+import { ConfigImpl, createConfigInstance } from './config.js';
+import type { LoadOptions, Config, ConfigPlugin } from './types.js';
 import { version } from '../package.json';
 
 /**
@@ -119,8 +125,9 @@ export async function loadConfig<T = unknown>(options: LoadOptions): Promise<Con
  * Creates a configuration instance programmatically.
  *
  * @typeParam T - Configuration type
- * @param data - Initial configuration data
- * @returns Configuration instance
+ * @param data - Initial configuration data (copied)
+ * @param plugins - Plugins to install (their `onAfterMerge` hooks run on `reload()`)
+ * @returns In-memory configuration instance that never reads files or environment variables
  *
  * @example
  * ```typescript
@@ -133,24 +140,19 @@ export async function loadConfig<T = unknown>(options: LoadOptions): Promise<Con
  * const port = config.get('port'); // 4000
  * ```
  */
-export function createConfig<T = unknown>(data: Record<string, unknown>): Config<T> {
-  const config = createConfigInstance<T>({
-    name: 'app',
-    defaults: data,
-  });
-
-  // Set the data directly
-  Object.assign(config, { data: { ...data } });
-
-  return config;
+export function createConfig<T extends object = Record<string, unknown>>(
+  data: T,
+  plugins?: ConfigPlugin[]
+): Config<T> {
+  return ConfigImpl.fromObject<T>(data as Record<string, unknown>, plugins);
 }
 
 /**
- * Defines a typed configuration schema.
+ * Identity helper that gives configuration modules (`myapp.config.ts`) type checking.
  *
  * @typeParam T - Configuration type
- * @param data - Configuration schema
- * @returns Configuration data
+ * @param data - Configuration data
+ * @returns The same data
  *
  * @example
  * ```typescript
@@ -159,13 +161,13 @@ export function createConfig<T = unknown>(data: Record<string, unknown>): Config
  *   host: string;
  * }
  *
- * const configSchema = defineConfig<AppConfig>({
+ * export default defineConfig<AppConfig>({
  *   port: 3000,
  *   host: 'localhost',
  * });
  * ```
  */
-export function defineConfig<_T = unknown>(data: Record<string, unknown>): Record<string, unknown> {
+export function defineConfig<T extends object = Record<string, unknown>>(data: T): T {
   return data;
 }
 

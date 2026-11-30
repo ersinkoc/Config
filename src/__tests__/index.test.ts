@@ -15,10 +15,14 @@ import {
 // Mock config.ts
 jest.mock('../config.js', () => ({
   createConfigInstance: jest.fn(),
-  ConfigImpl: class MockConfigImpl {},
+  ConfigImpl: class MockConfigImpl {
+    static fromObject = jest.fn();
+  },
 }));
 
-import { createConfigInstance } from '../config.js';
+import { ConfigImpl, createConfigInstance } from '../config.js';
+
+const mockedFromObject = ConfigImpl.fromObject as jest.Mock;
 
 const mockedCreateConfigInstance = createConfigInstance as jest.MockedFunction<typeof createConfigInstance>;
 
@@ -100,77 +104,15 @@ describe('createConfig', () => {
     jest.clearAllMocks();
   });
 
-  it('should create config instance from data', () => {
+  // Behaviour is covered against the real implementation in config.test.ts.
+  it('delegates to ConfigImpl.fromObject with data and plugins', () => {
     const mockConfig = {};
-    mockedCreateConfigInstance.mockReturnValue(mockConfig as any);
-
+    mockedFromObject.mockReturnValue(mockConfig);
     const data = { port: 3000, host: 'localhost' };
-    const config = createConfig(data);
+    const plugins = [{ name: 'p', version: '1', install() {} }];
 
-    expect(mockedCreateConfigInstance).toHaveBeenCalledWith({
-      name: 'app',
-      defaults: data,
-    });
-    expect(config).toBe(mockConfig);
-  });
-
-  it('should set data directly on instance', () => {
-    const mockConfig: any = {};
-    mockedCreateConfigInstance.mockReturnValue(mockConfig);
-
-    const data = { port: 3000 };
-
-    createConfig(data);
-
-    expect(mockConfig.data).toEqual(data);
-  });
-
-  it('should handle typed config', () => {
-    const mockConfig = {};
-    mockedCreateConfigInstance.mockReturnValue(mockConfig as any);
-
-    interface AppConfig {
-      port: number;
-      host: string;
-    }
-
-    const data: AppConfig = { port: 3000, host: 'localhost' };
-    const config = createConfig<AppConfig>(data);
-
-    expect(config).toBe(mockConfig);
-  });
-
-  it('should handle empty data', () => {
-    const mockConfig: any = {};
-    mockedCreateConfigInstance.mockReturnValue(mockConfig as any);
-
-    createConfig({});
-
-    expect(mockConfig.data).toEqual({});
-  });
-
-  it('should handle complex nested data', () => {
-    const mockConfig: any = {};
-    mockedCreateConfigInstance.mockReturnValue(mockConfig as any);
-
-    const data = {
-      server: {
-        port: 3000,
-        host: 'localhost',
-      },
-      database: {
-        host: 'db.local',
-        port: 5432,
-        credentials: {
-          username: 'user',
-          password: 'pass',
-        },
-      },
-    };
-
-    createConfig(data);
-
-    expect(mockConfig.data).toEqual(data);
+    expect(createConfig(data, plugins)).toBe(mockConfig);
+    expect(mockedFromObject).toHaveBeenCalledWith(data, plugins);
   });
 });
 
@@ -350,21 +292,6 @@ describe('Integration tests', () => {
     });
 
     expect(config.get('port')).toBe(3000);
-  });
-
-  it('should support config creation with defaults', () => {
-    const mockConfig: any = {};
-    mockedCreateConfigInstance.mockReturnValue(mockConfig);
-
-    createConfig({
-      port: 3000,
-      host: 'localhost',
-    });
-
-    expect(mockConfig.data).toEqual({
-      port: 3000,
-      host: 'localhost',
-    });
   });
 
   it('should support defineConfig for type safety', () => {

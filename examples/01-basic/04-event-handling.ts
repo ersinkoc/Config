@@ -15,29 +15,30 @@ async function main() {
 
   // Listen to configuration change events
   config.on('change', (event) => {
-    console.log('Configuration changed!');
     console.log('Changed path:', event.path);
     console.log('Old value:', event.oldValue);
     console.log('New value:', event.newValue);
   });
 
-  // Listen to specific path changes
-  config.on('port:change', (value) => {
-    console.log('Port changed to:', value);
-    // Restart server, etc.
+  // React to a specific path
+  config.on('change', (event) => {
+    if (event.path === 'port') {
+      console.log('Port changed to:', event.newValue);
+      // Restart server, etc.
+    }
   });
 
-  // Listen to config loaded event
-  config.on('loaded', () => {
-    console.log('Configuration loaded successfully');
+  // Every reload (manual or file-triggered)
+  config.on('reload', ({ oldData, newData }) => {
+    console.log('Reloaded', { oldData, newData });
   });
 
-  // Modify configuration to trigger events
-  setTimeout(() => {
-    config.set('port', 4000);
-  }, 1000);
+  // A broken edit keeps the previous configuration and reports the problem
+  config.on('error', (error) => {
+    console.error('Reload failed, keeping previous configuration:', error.message);
+  });
 
-  console.log('Listening for configuration events...');
+  console.log('Edit config.yaml to trigger events...');
 }
 
 main().catch(console.error);

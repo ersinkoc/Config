@@ -1,6 +1,10 @@
 import type { ConfigPlugin } from '../../types.js';
 
-export function cachePlugin(_options: { ttl?: number }): ConfigPlugin {
+/**
+ * @deprecated Values are read directly from the in-memory configuration, so there is
+ * nothing to cache. Kept for backwards compatibility; installing it has no effect.
+ */
+export function cachePlugin(_options: { ttl?: number } = {}): ConfigPlugin {
   return {
     name: 'cache',
     version: '1.0.0',
@@ -10,4 +14,4 @@ export function cachePlugin(_options: { ttl?: number }): ConfigPlugin {
   };
 }
 
-export default cachePlugin({});
+export default cachePlugin();

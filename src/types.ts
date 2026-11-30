@@ -305,8 +305,18 @@ export interface LoadOptions {
   /** Supported environments for override files */
   environments?: string[];
 
-  /** Environment variable prefix for overrides (default: name.toUpperCase() + '_') */
-  envPrefix?: string;
+  /**
+   * Environment variable prefix for overrides.
+   * Defaults to the upper-cased `name` followed by `_` (`my-app` → `MY_APP_`).
+   * Pass `false` to disable environment variable overrides.
+   *
+   * `MY_APP_PORT=8080` overrides `port`, and `MY_APP_DATABASE__HOST=db` overrides
+   * `database.host` (see `envSeparator`).
+   */
+  envPrefix?: string | false;
+
+  /** Separator for nested keys in environment variable names (default: `__`) */
+  envSeparator?: string;
 
   /** Default values */
   defaults?: Record<string, unknown>;
@@ -345,9 +355,11 @@ export interface LoadOptions {
  * ```
  */
 export interface Config<T = unknown> {
-  /** Get value at path */
-  get<K extends keyof T>(key: K): T[K];
+  /** Get value at a typed dot-notation path */
+  get<P extends ConfigPath<T>>(path: P): ConfigPathValue<T, P>;
+  /** Get value at a dot-notation path */
   get<V = unknown>(path: string): V;
+  /** Get value at a dot-notation path, or `defaultValue` when it is missing */
   get<V = unknown>(path: string, defaultValue: V): V;
 
   /** Set value at path */
@@ -362,17 +374,20 @@ export interface Config<T = unknown> {
   /** Get all config as object */
   toObject(): T;
 
-  /** Get all config as JSON string */
-  toJSON(): string;
+  /** Deep copy of the configuration; makes `JSON.stringify(config)` serialize the values */
+  toJSON(): T;
+
+  /** Files the configuration was loaded from, in merge order */
+  files(): string[];
 
   /** Reload configuration from files */
   reload(): Promise<void>;
 
   /** Register event listener */
-  on<E extends ConfigEvent>(event: E, handler: EventHandler<E>): void;
+  on<E extends ConfigEvent>(event: E, handler: ConfigEventHandler<E>): void;
 
   /** Remove event listener */
-  off<E extends ConfigEvent>(event: E, handler: EventHandler<E>): void;
+  off<E extends ConfigEvent>(event: E, handler: ConfigEventHandler<E>): void;
 
   /** Start watching files */
   watch(): void;
@@ -388,20 +403,95 @@ export interface Config<T = unknown> {
 }
 
 //==============================================================================
+// Typed Paths
+//==============================================================================
+
+type PathLeaf =
+  | string
+  | number
+  | boolean
+  | bigint
+  | symbol
+  | null
+  | undefined
+  | Date
+  | readonly unknown[]
+  | ((...args: never[]) => unknown);
+
+type PreviousDepth = [never, 0, 1, 2, 3, 4, 5, 6, 7];
+
+/**
+ * Union of dot-notation paths into `T` (nested up to 8 levels).
+ * Resolves to `never` for untyped configs, which falls back to `string` paths.
+ *
+ * @example
+ * ```typescript
+ * type P = ConfigPath<{ db: { host: string } }>; // 'db' | 'db.host'
+ * ```
+ */
+export type ConfigPath<T, Depth extends number = 8> = [Depth] extends [never]
+  ? never
+  : T extends PathLeaf
+    ? never
+    : {
+        [K in keyof T & string]: NonNullable<T[K]> extends PathLeaf
+          ? K
+          : K | `${K}.${ConfigPath<NonNullable<T[K]>, PreviousDepth[Depth]>}`;
+      }[keyof T & string];
+
+/**
+ * Type of the value at dot-notation path `P` in `T`.
+ */
+export type ConfigPathValue<T, P extends string> = P extends `${infer K}.${infer Rest}`
+  ? K extends keyof T
+    ? ConfigPathValue<NonNullable<T[K]>, Rest> | Extract<T[K], undefined>
+    : unknown
+  : P extends keyof T
+    ? T[P]
+    : unknown;
+
+//==============================================================================
 // Event System Types
 //==============================================================================
 
 /**
  * Configuration event types.
  */
-export type ConfigEvent = 'change' | 'reload' | 'error' | 'watch:start' | 'watch:stop';
+export type ConfigEvent = keyof ConfigEventMap;
+
+/**
+ * Payload type for each configuration event.
+ */
+export interface ConfigEventMap {
+  /** A value changed after a watched file was modified (one event per changed path). */
+  change: ConfigChangeEvent;
+  /** The configuration was reloaded. */
+  reload: ConfigReloadEvent;
+  /** Reloading after a file change, or an event handler, failed. */
+  error: Error;
+  'watch:start': undefined;
+  'watch:stop': undefined;
+}
+
+/**
+ * Payload of the `reload` event.
+ */
+export interface ConfigReloadEvent {
+  oldData: Record<string, unknown>;
+  newData: Record<string, unknown>;
+}
 
 /**
  * Event handler function type.
  *
  * @typeParam T - Event data type
  */
-export type EventHandler<T = unknown> = (event: T) => void | Promise<void>;
+export type EventHandler<T = unknown> = (event: T) => unknown;
+
+/**
+ * Handler for a configuration event.
+ */
+export type ConfigEventHandler<E extends ConfigEvent> = EventHandler<ConfigEventMap[E]>;
 
 //==============================================================================
 // Kernel Types
@@ -425,6 +515,8 @@ export interface KernelContext {
   required?: string[];
   mergeStrategies?: MergeStrategyOptions;
   validationSchema?: Record<string, unknown>;
+  /** Set by `watchPlugin()` to start watching after load. */
+  watch?: WatchOptions;
 }
 
 /**
@@ -553,7 +645,7 @@ export interface FileSystem {
   exists(path: string): Promise<boolean>;
 
   /** Watch file */
-  watchFile(path: string, callback: (event: FileWatchEvent) => void): void;
+  watchFile(path: string, callback: (event: FileWatchEvent) => void, options?: WatchOptions): void;
 
   /** Unwatch file */
   unwatchFile(path: string): void;

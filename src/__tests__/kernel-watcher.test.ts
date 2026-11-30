@@ -30,18 +30,18 @@ describe('ConfigFileWatcher', () => {
 
   describe('watch', () => {
     it('should start watching a file', () => {
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       mockedWatch.mockReturnValue(mockWatcher as any);
 
       const callback = jest.fn();
       watcher.watch('/path/to/file.txt', callback);
 
-      expect(mockedWatch).toHaveBeenCalledWith('/path/to/file.txt', expect.any(Function));
+      expect(mockedWatch).toHaveBeenCalledWith('/path/to/file.txt', { persistent: true }, expect.any(Function));
     });
 
     it('should replace existing watcher for same file', () => {
-      const mockWatcher1 = { close: jest.fn() };
-      const mockWatcher2 = { close: jest.fn() };
+      const mockWatcher1 = { close: jest.fn(), on: jest.fn() };
+      const mockWatcher2 = { close: jest.fn(), on: jest.fn() };
       mockedWatch
         .mockReturnValueOnce(mockWatcher1 as any)
         .mockReturnValueOnce(mockWatcher2 as any);
@@ -56,9 +56,9 @@ describe('ConfigFileWatcher', () => {
 
     it('should handle file change events', (done) => {
       let watchCallback: ((eventType: string, filename: string | null) => void) | undefined;
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
 
-      mockedWatch.mockImplementation((path, callback) => {
+      mockedWatch.mockImplementation((path, _options, callback) => {
         watchCallback = callback as any;
         return mockWatcher as any;
       });
@@ -85,9 +85,9 @@ describe('ConfigFileWatcher', () => {
 
     it('should handle rename events', (done) => {
       let watchCallback: ((eventType: string, filename: string | null) => void) | undefined;
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
 
-      mockedWatch.mockImplementation((path, callback) => {
+      mockedWatch.mockImplementation((path, _options, callback) => {
         watchCallback = callback as any;
         return mockWatcher as any;
       });
@@ -113,9 +113,9 @@ describe('ConfigFileWatcher', () => {
 
     it('should debounce rapid file changes', (done) => {
       let watchCallback: ((eventType: string, filename: string | null) => void) | undefined;
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
 
-      mockedWatch.mockImplementation((path, callback) => {
+      mockedWatch.mockImplementation((path, _options, callback) => {
         watchCallback = callback as any;
         return mockWatcher as any;
       });
@@ -139,10 +139,10 @@ describe('ConfigFileWatcher', () => {
 
     it('should include timestamp in event', (done) => {
       let watchCallback: ((eventType: string, filename: string | null) => void) | undefined;
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       const beforeTime = Date.now();
 
-      mockedWatch.mockImplementation((path, callback) => {
+      mockedWatch.mockImplementation((path, _options, callback) => {
         watchCallback = callback as any;
         return mockWatcher as any;
       });
@@ -169,9 +169,9 @@ describe('ConfigFileWatcher', () => {
 
     it('should include metadata in event', (done) => {
       let watchCallback: ((eventType: string, filename: string | null) => void) | undefined;
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
 
-      mockedWatch.mockImplementation((path, callback) => {
+      mockedWatch.mockImplementation((path, _options, callback) => {
         watchCallback = callback as any;
         return mockWatcher as any;
       });
@@ -197,10 +197,10 @@ describe('ConfigFileWatcher', () => {
 
     it('should handle callback errors gracefully', (done) => {
       let watchCallback: ((eventType: string, filename: string | null) => void) | undefined;
-      const mockWatcher = { close: jest.fn() };
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
+      const consoleSpy = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
 
-      mockedWatch.mockImplementation((path, callback) => {
+      mockedWatch.mockImplementation((path, _options, callback) => {
         watchCallback = callback as any;
         return mockWatcher as any;
       });
@@ -222,7 +222,7 @@ describe('ConfigFileWatcher', () => {
     });
 
     it('should handle watch errors gracefully', () => {
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const consoleSpy = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
       mockedWatch.mockImplementation(() => {
         throw new Error('Watch failed');
       });
@@ -230,7 +230,7 @@ describe('ConfigFileWatcher', () => {
       const callback = jest.fn();
       expect(() => watcher.watch('/invalid/path', callback)).not.toThrow();
 
-      expect(consoleSpy).toHaveBeenCalled();
+      expect(callback).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', path: '/invalid/path' }));
       consoleSpy.mockRestore();
     });
 
@@ -239,13 +239,13 @@ describe('ConfigFileWatcher', () => {
       let callback2: ((eventType: string, filename: string | null) => void) | undefined;
 
       mockedWatch
-        .mockImplementationOnce((path, cb) => {
+        .mockImplementationOnce((path, _options, cb) => {
           callback1 = cb as any;
-          return { close: jest.fn() } as any;
+          return { close: jest.fn(), on: jest.fn() } as any;
         })
-        .mockImplementationOnce((path, cb) => {
+        .mockImplementationOnce((path, _options, cb) => {
           callback2 = cb as any;
-          return { close: jest.fn() } as any;
+          return { close: jest.fn(), on: jest.fn() } as any;
         });
 
       const userCallback1 = jest.fn();
@@ -271,7 +271,7 @@ describe('ConfigFileWatcher', () => {
 
   describe('unwatch', () => {
     it('should stop watching a file', () => {
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       mockedWatch.mockReturnValue(mockWatcher as any);
 
       const callback = jest.fn();
@@ -286,14 +286,14 @@ describe('ConfigFileWatcher', () => {
     });
 
     it('should clear debounce timer on unwatch', () => {
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       mockedWatch.mockReturnValue(mockWatcher as any);
 
       const callback = jest.fn();
       watcher.watch('/path/to/file.txt', callback);
 
       // Trigger a change
-      const watchCallback = mockedWatch.mock.calls[0][1] as any;
+      const watchCallback = mockedWatch.mock.calls[0][2] as any;
       watchCallback('change', 'file.txt');
 
       // Immediately unwatch
@@ -306,8 +306,8 @@ describe('ConfigFileWatcher', () => {
     });
 
     it('should not affect other files when unwatching one', () => {
-      const mockWatcher1 = { close: jest.fn() };
-      const mockWatcher2 = { close: jest.fn() };
+      const mockWatcher1 = { close: jest.fn(), on: jest.fn() };
+      const mockWatcher2 = { close: jest.fn(), on: jest.fn() };
 
       mockedWatch
         .mockReturnValueOnce(mockWatcher1 as any)
@@ -324,7 +324,7 @@ describe('ConfigFileWatcher', () => {
     });
 
     it('should remove callback on unwatch', () => {
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       mockedWatch.mockReturnValue(mockWatcher as any);
 
       const callback = jest.fn();
@@ -338,9 +338,9 @@ describe('ConfigFileWatcher', () => {
 
   describe('close', () => {
     it('should close all watchers', () => {
-      const mockWatcher1 = { close: jest.fn() };
-      const mockWatcher2 = { close: jest.fn() };
-      const mockWatcher3 = { close: jest.fn() };
+      const mockWatcher1 = { close: jest.fn(), on: jest.fn() };
+      const mockWatcher2 = { close: jest.fn(), on: jest.fn() };
+      const mockWatcher3 = { close: jest.fn(), on: jest.fn() };
 
       mockedWatch
         .mockReturnValueOnce(mockWatcher1 as any)
@@ -364,7 +364,7 @@ describe('ConfigFileWatcher', () => {
     });
 
     it('should clear all watchers', () => {
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       mockedWatch.mockReturnValue(mockWatcher as any);
 
       const callback = jest.fn();
@@ -377,7 +377,7 @@ describe('ConfigFileWatcher', () => {
     });
 
     it('should be idempotent', () => {
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       mockedWatch.mockReturnValue(mockWatcher as any);
 
       watcher.watch('/file.txt', jest.fn());
@@ -396,7 +396,7 @@ describe('ConfigFileWatcher', () => {
     });
 
     it('should return list of watched files', () => {
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       mockedWatch.mockReturnValue(mockWatcher as any);
 
       watcher.watch('/file1.txt', jest.fn());
@@ -412,7 +412,7 @@ describe('ConfigFileWatcher', () => {
     });
 
     it('should not include unwatched files', () => {
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       mockedWatch.mockReturnValue(mockWatcher as any);
 
       const callback = jest.fn();
@@ -428,7 +428,7 @@ describe('ConfigFileWatcher', () => {
     });
 
     it('should return copy of internal array', () => {
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       mockedWatch.mockReturnValue(mockWatcher as any);
 
       watcher.watch('/file.txt', jest.fn());
@@ -443,7 +443,7 @@ describe('ConfigFileWatcher', () => {
 
   describe('Integration tests', () => {
     it('should handle complete watch/unwatch cycle', () => {
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       mockedWatch.mockReturnValue(mockWatcher as any);
 
       const callback = jest.fn();
@@ -466,7 +466,7 @@ describe('ConfigFileWatcher', () => {
     });
 
     it('should handle multiple rapid watch/unwatch cycles', () => {
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
       mockedWatch.mockReturnValue(mockWatcher as any);
 
       const callback = jest.fn();
@@ -487,16 +487,16 @@ describe('ConfigFileWatcher', () => {
     it('should handle error in callback without affecting other watchers', (done) => {
       let callback1: ((eventType: string, filename: string | null) => void) | undefined;
       let callback2: ((eventType: string, filename: string | null) => void) | undefined;
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+      const consoleSpy = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
 
       mockedWatch
-        .mockImplementationOnce((path, cb) => {
+        .mockImplementationOnce((path, _options, cb) => {
           callback1 = cb as any;
-          return { close: jest.fn() } as any;
+          return { close: jest.fn(), on: jest.fn() } as any;
         })
-        .mockImplementationOnce((path, cb) => {
+        .mockImplementationOnce((path, _options, cb) => {
           callback2 = cb as any;
-          return { close: jest.fn() } as any;
+          return { close: jest.fn(), on: jest.fn() } as any;
         });
 
       const errorCallback = jest.fn(() => {
@@ -522,9 +522,9 @@ describe('ConfigFileWatcher', () => {
   describe('edge cases', () => {
     it('should handle null event type', (done) => {
       let watchCallback: ((eventType: string, filename: string | null) => void) | undefined;
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
 
-      mockedWatch.mockImplementation((path, callback) => {
+      mockedWatch.mockImplementation((path, _options, callback) => {
         watchCallback = callback as any;
         return mockWatcher as any;
       });
@@ -549,9 +549,9 @@ describe('ConfigFileWatcher', () => {
 
     it('should handle empty filename', (done) => {
       let watchCallback: ((eventType: string, filename: string | null) => void) | undefined;
-      const mockWatcher = { close: jest.fn() };
+      const mockWatcher = { close: jest.fn(), on: jest.fn() };
 
-      mockedWatch.mockImplementation((path, callback) => {
+      mockedWatch.mockImplementation((path, _options, callback) => {
         watchCallback = callback as any;
         return mockWatcher as any;
       });

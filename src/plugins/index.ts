@@ -12,11 +12,14 @@ export { defaultsPlugin } from './core/defaults.js';
 export { yamlParserPlugin } from './optional/yaml-parser.js';
 export { tomlParserPlugin } from './optional/toml-parser.js';
 export { iniParserPlugin } from './optional/ini-parser.js';
-export { validationPlugin } from './optional/validation.js';
+export { validationPlugin, validateSchema } from './optional/validation.js';
+export type { ValidationOptions, ValidationSchema } from './optional/validation.js';
 export { encryptionPlugin } from './optional/encryption.js';
+export type { EncryptionPluginOptions } from './optional/encryption.js';
 export { watchPlugin } from './optional/watch.js';
 export { cachePlugin } from './optional/cache.js';
 export { interpolationPlugin } from './optional/interpolation.js';
+export type { InterpolationOptions } from './optional/interpolation.js';
 
 // Default exports
 export { default as jsonParser } from './core/json-parser.js';

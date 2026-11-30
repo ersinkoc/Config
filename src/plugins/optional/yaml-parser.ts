@@ -7,6 +7,9 @@ import type { ConfigPlugin } from '../../types.js';
 /**
  * Creates the YAML parser plugin.
  *
+ * YAML support is built in, so installing this plugin is optional; it only
+ * records that the format is in use (e.g. for `config.plugins()`).
+ *
  * @returns YAML parser plugin
  *
  * @example

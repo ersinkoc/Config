@@ -18,14 +18,9 @@ async function main() {
   const port = config.get('port', 3000);
   const host = config.get('host', 'localhost');
 
-  // Use config values in your app
-  app.get('/config', (req, res) => {
-    res.json(config.toObject());
-  });
-
-  app.get('/config/:path', (req, res) => {
-    const value = config.get(req.params.path);
-    res.json({ path: req.params.path, value });
+  // Expose only non-sensitive values; never serve the whole configuration
+  app.get('/health', (_req: unknown, res: { json(body: unknown): void }) => {
+    res.json({ status: 'ok', env: config.get('env', 'development') });
   });
 
   app.listen(port, host, () => {

@@ -4,6 +4,29 @@
  */
 
 /**
+ * Reads an own property. Inherited members such as `constructor` or
+ * `__proto__` are never treated as configuration values.
+ */
+function readOwn(record: unknown, key: string): unknown {
+  if (record === null || typeof record !== 'object') {
+    return undefined;
+  }
+  return Object.hasOwn(record, key) ? (record as Record<string, unknown>)[key] : undefined;
+}
+
+/**
+ * Writes an own data property without invoking inherited setters, so keys
+ * like `__proto__` can never replace an object's prototype.
+ */
+export function writeOwn(record: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === '__proto__') {
+    Object.defineProperty(record, key, { value, writable: true, enumerable: true, configurable: true });
+  } else {
+    record[key] = value;
+  }
+}
+
+/**
  * Converts a dot-notation path to an array of path segments.
  *
  * @param path - Dot-notation path (e.g., 'database.host')
@@ -83,11 +106,10 @@ export function get<T = unknown>(obj: unknown, path: string, defaultValue?: T): 
   let current: unknown = obj;
 
   for (const segment of segments) {
-    if (current == null) {
+    current = readOwn(current, segment);
+    if (current === undefined) {
       return defaultValue;
     }
-
-    current = (current as Record<string, unknown>)[segment];
   }
 
   return current !== undefined ? (current as T) : defaultValue;
@@ -125,11 +147,12 @@ export function set(obj: unknown, path: string, value: unknown): void {
     if (segment === undefined) continue;
 
     const record = current as Record<string, unknown>;
-    if (record[segment] == null) {
+    const next = readOwn(record, segment);
+    if (next === null || typeof next !== 'object') {
       const nextSegment = segments[i + 1];
       // Check if next segment is a numeric string (array index)
       const isNumericIndex = typeof nextSegment === 'string' && /^\d+$/.test(nextSegment);
-      record[segment] = isNumericIndex ? [] : {};
+      writeOwn(record, segment, isNumericIndex ? [] : {});
     }
 
     current = record[segment];
@@ -137,7 +160,7 @@ export function set(obj: unknown, path: string, value: unknown): void {
 
   const lastSegment = segments[segments.length - 1];
   if (lastSegment !== undefined) {
-    (current as Record<string, unknown>)[lastSegment] = value;
+    writeOwn(current as Record<string, unknown>, lastSegment, value);
   }
 }
 
@@ -164,12 +187,11 @@ export function has(obj: unknown, path: string): boolean {
   let current: unknown = obj;
 
   for (const segment of segments) {
-    const record = current as Record<string, unknown>;
-    if (record == null || !(segment in record)) {
+    if (current === null || typeof current !== 'object' || !Object.hasOwn(current, segment)) {
       return false;
     }
 
-    current = record[segment];
+    current = (current as Record<string, unknown>)[segment];
   }
 
   return true;
@@ -207,16 +229,14 @@ export function deletePath(obj: unknown, path: string): boolean {
     const segment = segments[i];
     if (segment === undefined) return false;
 
-    const record = current as Record<string, unknown>;
-    if (record[segment] == null) {
+    current = readOwn(current, segment);
+    if (current === null || typeof current !== 'object') {
       return false;
     }
-
-    current = record[segment];
   }
 
   const record = current as Record<string, unknown>;
-  if (lastSegment !== undefined && lastSegment in record) {
+  if (lastSegment !== undefined && Object.hasOwn(record, lastSegment)) {
     delete record[lastSegment];
     return true;
   }
@@ -251,15 +271,13 @@ export function deepClone<T>(obj: T): T {
     return obj.map(item => deepClone(item)) as unknown as T;
   }
 
-  const cloned = {} as T;
+  const cloned: Record<string, unknown> = {};
 
-  for (const key in obj) {
-    if (Object.hasOwn(obj, key)) {
-      cloned[key] = deepClone(obj[key]);
-    }
+  for (const key of Object.keys(obj)) {
+    writeOwn(cloned, key, deepClone((obj as Record<string, unknown>)[key]));
   }
 
-  return cloned;
+  return cloned as T;
 }
 
 /**
@@ -322,4 +340,47 @@ export function getAllPaths(obj: unknown, prefix = ''): string[] {
   }
 
   return paths;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
+}
+
+function sameLeaf(a: unknown, b: unknown): boolean {
+  if (a instanceof Date && b instanceof Date) {
+    return a.getTime() === b.getTime();
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, index) => diffPaths(item, b[index]).length === 0);
+  }
+  return Object.is(a, b);
+}
+
+/**
+ * Lists the paths whose values differ between two configuration snapshots.
+ * Objects are compared key by key; arrays and scalars are compared as whole values.
+ *
+ * @example
+ * ```typescript
+ * diffPaths({ db: { host: 'a', port: 1 } }, { db: { host: 'b', port: 1 } }) // ['db.host']
+ * ```
+ */
+export function diffPaths(before: unknown, after: unknown, prefix = ''): string[] {
+  if (!isPlainRecord(before) || !isPlainRecord(after)) {
+    return sameLeaf(before, after) ? [] : [prefix];
+  }
+
+  const changed: string[] = [];
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    const inBefore = Object.hasOwn(before, key);
+    const inAfter = Object.hasOwn(after, key);
+    if (inBefore !== inAfter) {
+      changed.push(path);
+    } else {
+      changed.push(...diffPaths(before[key], after[key], path));
+    }
+  }
+  return changed;
 }

@@ -1,6 +1,6 @@
 # @oxog/config
 
-Zero-dependency configuration loader with multi-format support and plugin extensibility.
+Zero-dependency configuration loader for Node.js: JSON, YAML, TOML, INI, `.env` and TypeScript files, environment variable overrides, schema validation, encrypted secrets and hot reload.
 
 [![npm version](https://img.shields.io/npm/v/@oxog/config.svg)](https://www.npmjs.com/package/@oxog/config)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -8,15 +8,14 @@ Zero-dependency configuration loader with multi-format support and plugin extens
 
 ## Features
 
-- **Multi-format support** - JSON, YAML, TOML, INI, ENV out of the box
-- **Zero dependencies** - Pure TypeScript implementation
-- **Type-safe** - Full TypeScript support with generics
-- **Plugin system** - Micro-kernel architecture for extensibility
-- **Environment overrides** - Automatic environment-based configuration
-- **Deep merging** - Multiple merge strategies (replace, merge, append, prepend, unique)
-- **Hot reload** - File watching with debouncing
-- **Encryption** - AES-256-GCM for sensitive values
-- **Validation** - JSON Schema support
+- **Every common format, no dependencies** – JSON, YAML (1.2 core schema: anchors, block scalars, flow collections), TOML 1.0, INI, `.env`, and TypeScript/JavaScript modules.
+- **Layered sources** – defaults → base file → environment file → local file → explicit paths → environment variables.
+- **Environment variable overrides** – `MYAPP_DATABASE__HOST=db` overrides `database.host`, coerced to the existing type.
+- **Typed access** – `config.get('database.port')` is typed from your configuration shape.
+- **Fails loudly** – syntax errors, missing explicit files, bad env values and schema violations throw descriptive errors instead of silently producing partial config.
+- **Plugins** – validation (JSON Schema subset), interpolation (`${db.host}`, `${env:HOME}`), AES-256-GCM decryption, file watching, and your own hooks.
+- **Hot reload** – per-path `change` events; a broken edit keeps the last good configuration.
+- **Safe** – prototype-pollution resistant parsing, merging and path access.
 
 ## Installation
 
@@ -24,116 +23,83 @@ Zero-dependency configuration loader with multi-format support and plugin extens
 npm install @oxog/config
 ```
 
-## Quick Start
+## Quick start
 
-```typescript
-import { loadConfig } from '@oxog/config';
-
-const config = await loadConfig({
-  name: 'myapp',
-  paths: ['./config.yaml'],
-  env: process.env.NODE_ENV || 'development',
-});
-
-// Access values
-const port = config.get('port');
-const dbHost = config.get('database.host');
-```
-
-### Type-Safe Configuration
-
-```typescript
-interface AppConfig {
-  port: number;
-  database: {
-    host: string;
-    port: number;
-  };
-}
-
-const config = await loadConfig<AppConfig>({ name: 'myapp' });
-const port: number = config.get('port'); // Type-safe!
-```
-
-## Supported Formats
-
-### JSON
-```json
-{
-  "port": 3000,
-  "database": { "host": "localhost", "port": 5432 }
-}
-```
-
-### YAML
 ```yaml
+# myapp.config.yaml
 port: 3000
 database:
   host: localhost
   port: 5432
 ```
 
-### TOML
-```toml
-port = 3000
+```typescript
+import { loadConfig } from '@oxog/config';
 
-[database]
-host = "localhost"
-port = 5432
+interface AppConfig {
+  port: number;
+  database: { host: string; port: number };
+}
+
+const config = await loadConfig<AppConfig>({ name: 'myapp' });
+
+config.get('port');          // number
+config.get('database.host'); // string
+config.get('cache.ttl', 60); // untyped paths accept a default
 ```
 
-### INI
-```ini
-port = 3000
+## Where configuration comes from
 
-[database]
-host = localhost
-port = 5432
+For `name: 'myapp'` and environment `production`, sources are merged in this order (later wins):
+
+| Order | Source | Notes |
+|-------|--------|-------|
+| 1 | `defaults` option | |
+| 2 | `myapp.config.{yaml,yml,json,toml,ini,ts,mts}` | in `cwd` |
+| 3 | `myapp.config.production.*` | environment from `env`, else `NODE_ENV`, else `development` |
+| 4 | `myapp.config.local.*` | keep out of version control |
+| 5 | `paths` option | resolved against `cwd`; **must exist** |
+| 6 | Environment variables | from `process.env` and `.env` / `.env.myapp` files |
+
+Loading throws `ConfigNotFoundError` when no files are found and no `defaults` were given.
+
+### Environment variables
+
+Variables starting with the prefix (default: upper-cased `name` + `_`, so `my-app` → `MY_APP_`) override configuration values. `__` separates nested keys, and keys match case-insensitively ignoring `_`/`-`:
+
+```bash
+MYAPP_PORT=8080                       # port: 8080 (number, because port is a number)
+MYAPP_DATABASE__HOST=db.internal      # database.host
+MYAPP_DATABASE__MAX_CONNECTIONS=20    # database.maxConnections
+MYAPP_FEATURES='["a","b"]'            # arrays accept JSON or comma-separated values
 ```
 
-### ENV
-```env
-PORT=3000
-DATABASE_HOST=localhost
-DATABASE_PORT=5432
-```
+Values are coerced to the type of the value they replace; an impossible conversion (e.g. `MYAPP_PORT=eighty`) throws a `ConfigError` with code `ENV_COERCION`. New keys infer `true`/`false` and plain numbers, otherwise strings.
 
-### TypeScript
+`.env` files in `cwd` are read as additional variables (`process.env` wins); only prefixed entries are applied. Use `envPrefix: 'CUSTOM_'`, `envSeparator: '_'`, or `envPrefix: false` to customize or disable this.
 
-Name the file `myapp.config.ts` or `myapp.config.mts` for automatic discovery. Use `.ts` in a package with `type: module` or choose `.mts` for an explicit ES module. TypeScript files can also be included in `paths`.
+### TypeScript configuration
 
 ```typescript
 // myapp.config.mts
-const port: number = 3000;
-export default { port, database: { host: 'localhost' } };
+import { defineConfig } from '@oxog/config';
+
+export default defineConfig({ port: 3000, database: { host: 'localhost' } });
 ```
 
-Use deployment-owned modules with an object as the default export. TypeScript sources require Node's built-in type stripping, enabled by default on Node 22.18+, 24, and 26. Use type syntax that Node can erase and include the file extension in relative imports. [Node.js TypeScript support](https://nodejs.org/api/typescript.html#type-stripping)
+TypeScript files use Node's built-in type stripping (default on Node 22.18+, 24 and later). Use erasable type syntax and include file extensions in relative imports. JavaScript modules (`.js`, `.mjs`, `.cjs`) can be listed in `paths`.
 
-`reload()` reloads a changed configuration entry. Imported modules use Node's module cache. Call `loadTypeScriptSource(file)` to load one explicit source file without discovery or merging.
-
-## Environment Overrides
-
-Automatically loads environment-specific configurations:
-
-```
-config.yaml              # Base config
-config.development.yaml  # Development overrides
-config.production.yaml   # Production overrides
-config.local.yaml        # Local overrides (gitignored)
-.env                     # Environment variables
-```
-
-## Merge Strategies
+## Merge strategies
 
 ```typescript
 const config = await loadConfig({
   name: 'myapp',
   mergeStrategy: {
-    default: 'merge',
-    arrays: 'unique',
+    default: 'merge',                 // or 'replace'
+    arrays: 'unique',                 // 'replace' (default) | 'append' | 'prepend' | 'unique'
     paths: {
       'server.plugins': 'append',
+      'server.tls': 'replace',        // objects at this path are replaced, not merged
     },
   },
 });
@@ -141,87 +107,140 @@ const config = await loadConfig({
 
 ## Plugins
 
-### Core Plugins (Always Loaded)
-- `json-parser` - JSON format support
-- `env-parser` - ENV format and environment variables
-- `merge` - Configuration merging
-- `defaults` - Default values and validation
-
-### Optional Plugins
+Pass plugins in `plugins` so they apply to the initial load. Load hooks run in the order the plugins are listed.
 
 ```typescript
-import { validationPlugin, yamlParserPlugin } from '@oxog/config/plugins';
+import { loadConfig } from '@oxog/config';
+import { encryptionPlugin, interpolationPlugin, validationPlugin } from '@oxog/config/plugins';
 
-const config = await loadConfig({ name: 'myapp' });
+const config = await loadConfig({
+  name: 'myapp',
+  plugins: [
+    interpolationPlugin(),
+    encryptionPlugin({ key: process.env.CONFIG_ENCRYPTION_KEY }),
+    validationPlugin({
+      schema: {
+        type: 'object',
+        required: ['port', 'database'],
+        properties: {
+          port: { type: 'integer', minimum: 1, maximum: 65535 },
+          database: {
+            type: 'object',
+            required: ['host'],
+            properties: { host: { type: 'string', format: 'hostname' }, pool: { type: 'integer', default: 10 } },
+          },
+        },
+      },
+    }),
+  ],
+});
+```
 
-// Add YAML support
-config.use(yamlParserPlugin());
+### Validation
 
-// Add schema validation
-config.use(validationPlugin({
-  schema: {
-    type: 'object',
-    properties: {
-      port: { type: 'number', minimum: 1, maximum: 65535 },
-    },
-    required: ['port'],
+Throws a `ValidationError` listing every issue (`error.errors[i].path`, `.message`). Supported keywords: `type` (incl. `integer` and type arrays), `enum`, `const`, `default`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format` (`email`, `uri`/`url`, `hostname`, `ipv4`, `port`, `date-time`), `items`, `minItems`, `maxItems`, `uniqueItems`, `properties`, `required`, `additionalProperties`, `anyOf`, `oneOf`, `allOf`, `not`.
+
+### Interpolation
+
+| Syntax | Result |
+|--------|--------|
+| `${database.host}` | another configuration value |
+| `${env:HOME}` | an environment variable |
+| `${name:-fallback}` | `fallback` when missing or empty |
+| `$${literal}` | the text `${literal}` |
+
+A string that is exactly one reference keeps the referenced type (`port: '${defaults.port}'` stays a number). Unresolved references and cycles throw (`INTERPOLATION_ERROR`).
+
+### Encryption
+
+```typescript
+import { encrypt } from '@oxog/config';
+
+encrypt('s3cret', key); // 'ENC:...' – paste into your config file
+```
+
+`encryptionPlugin({ key })` decrypts every `ENC:` string after merging (key defaults to `CONFIG_ENCRYPTION_KEY`). A wrong key throws `EncryptionError`.
+
+### Writing a plugin
+
+```typescript
+import type { ConfigPlugin } from '@oxog/config';
+
+const stamp: ConfigPlugin = {
+  name: 'stamp',
+  version: '1.0.0',
+  install(kernel) {
+    kernel.on('config:loaded', ({ files }) => console.log('loaded', files));
   },
-}));
+  onBeforeLoad: options => options,                 // adjust load options
+  onAfterParse: (data, format) => data,             // per file
+  onAfterMerge: config => ({ ...(config as object), loadedAt: Date.now() }),
+  onGet: (path, value) => value,
+  onSet: (path, value) => value,
+  onChange: event => {},                            // after a watched file changed
+};
 ```
 
-## API Reference
+Errors thrown by hooks propagate as `PluginError` (configuration errors such as `ValidationError` pass through unchanged).
 
-### loadConfig(options)
+## Watching for changes
 
 ```typescript
-interface LoadOptions {
-  name: string;              // Application name
-  paths?: string[];          // Config file paths
-  cwd?: string;              // Base directory
-  env?: string;              // Current environment
-  environments?: string[];   // Supported environments
-  envPrefix?: string;        // Env var prefix
-  defaults?: object;         // Default values
-  required?: string[];       // Required field paths
-  mergeStrategy?: object;    // Merge strategies
-  watch?: boolean;           // Enable file watching
-  plugins?: ConfigPlugin[];  // Plugins to use
-}
+const config = await loadConfig({ name: 'myapp', watch: true, watchOptions: { debounce: 200 } });
+
+config.on('change', ({ path, oldValue, newValue, file }) => {
+  console.log(`${path}: ${oldValue} → ${newValue} (${file})`);
+});
+config.on('error', error => {
+  console.error('Reload failed; keeping the previous configuration:', error.message);
+});
+
+// later
+config.unwatch();
 ```
 
-### Config Instance
+One `change` event is emitted per changed path. Atomic saves (write to a temp file, then rename) are followed.
+
+## API
+
+### `loadConfig<T>(options): Promise<Config<T>>`
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `name` | `string` | Application name: file names and env prefix (required) |
+| `cwd` | `string` | Directory to search (default `process.cwd()`) |
+| `env` | `string` | Environment (default `NODE_ENV` or `development`) |
+| `environments` | `string[]` | Allowed environments; others throw `INVALID_ENVIRONMENT` |
+| `paths` | `string[]` | Extra files, merged after discovered files |
+| `defaults` | `object` | Lowest-priority values |
+| `required` | `string[]` | Paths that must exist (`RequiredFieldError`) |
+| `envPrefix` | `string \| false` | Env override prefix (default `NAME_`) |
+| `envSeparator` | `string` | Nesting separator (default `__`) |
+| `mergeStrategy` | `MergeStrategyOptions` | See above |
+| `watch` / `watchOptions` | `boolean` / `{ debounce?, persistent? }` | Hot reload |
+| `plugins` | `ConfigPlugin[]` | Plugins applied to the initial load |
+
+### `Config<T>`
 
 | Method | Description |
 |--------|-------------|
-| `get(path, default?)` | Get value at path |
-| `set(path, value)` | Set value at path |
-| `has(path)` | Check if path exists |
-| `delete(path)` | Delete value at path |
-| `toObject()` | Get all config as object |
-| `reload()` | Reload from files |
-| `watch()` | Start file watching |
-| `unwatch()` | Stop file watching |
-| `use(plugin)` | Register plugin |
-| `on(event, handler)` | Register event listener |
-| `off(event, handler)` | Remove event listener |
+| `get(path, default?)` | Value at a dot path (`a.b`, `list[0].name`) |
+| `set(path, value)` / `has(path)` / `delete(path)` | Modify or inspect |
+| `toObject()` / `toJSON()` | Deep copy (`JSON.stringify(config)` works) |
+| `files()` | Loaded files in merge order |
+| `reload()` | Reload all sources; keeps current data on failure |
+| `watch()` / `unwatch()` | Start / stop hot reload |
+| `on(event, handler)` / `off(event, handler)` | `change`, `reload`, `error`, `watch:start`, `watch:stop` |
+| `use(plugin)` / `plugins()` | Install / list plugins (load hooks apply from the next `reload()`) |
 
-## Bundle Size
+### Other exports
 
-| Package | Size |
-|---------|------|
-| Core | ~5KB gzipped |
-| With all plugins | ~15KB gzipped |
+`createConfig(data, plugins?)` builds an in-memory config (no files, no env). `defineConfig(data)` types configuration modules. Parsers (`yamlParser`, `tomlParser`, `iniParser`, `envParser`, `jsonParser`) expose `parse` and `stringify`. Utilities: `encrypt`, `decrypt`, `get`, `set`, `deepClone`, `mergeConfigs`, `diffPaths`, `applyEnvOverrides`.
 
-**Zero runtime dependencies**
+### Errors
 
-## Documentation
-
-Visit [config.oxog.dev](https://config.oxog.dev) for full documentation.
+All errors extend `ConfigError` (with a `code`): `ConfigNotFoundError`, `ParseError` (`file`, `line`, `column`), `ValidationError` (`errors`), `RequiredFieldError`, `EncryptionError`, `PluginError`.
 
 ## License
 
-MIT
-
-## Author
-
-Ersin Koc ([@ersinkoc](https://github.com/ersinkoc))
+MIT © Ersin Koç

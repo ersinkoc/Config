@@ -4,7 +4,7 @@
  * This example demonstrates required field validation.
  */
 
-import { loadConfig } from '@oxog/config';
+import { loadConfig, RequiredFieldError } from '@oxog/config';
 
 async function main() {
   try {
@@ -22,8 +22,8 @@ async function main() {
     console.log('DB Host:', config.get('database.host'));
     console.log('API Key:', config.get('apiKey'));
   } catch (error) {
-    if (error.name === 'RequiredFieldError') {
-      console.error('Missing required field:', error.field);
+    if (error instanceof RequiredFieldError) {
+      console.error('Missing required field:', error.context?.field);
       process.exit(1);
     }
     throw error;
