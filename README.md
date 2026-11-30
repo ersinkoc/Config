@@ -98,6 +98,20 @@ DATABASE_HOST=localhost
 DATABASE_PORT=5432
 ```
 
+### TypeScript
+
+Name the file `myapp.config.ts` or `myapp.config.mts` for automatic discovery. Use `.ts` in a package with `type: module` or choose `.mts` for an explicit ES module. TypeScript files can also be included in `paths`.
+
+```typescript
+// myapp.config.mts
+const port: number = 3000;
+export default { port, database: { host: 'localhost' } };
+```
+
+Use deployment-owned modules with an object as the default export. TypeScript sources require Node's built-in type stripping, enabled by default on Node 22.18+, 24, and 26. Use type syntax that Node can erase and include the file extension in relative imports. [Node.js TypeScript support](https://nodejs.org/api/typescript.html#type-stripping)
+
+`reload()` reloads a changed configuration entry. Imported modules use Node's module cache. Call `loadTypeScriptSource(file)` to load one explicit source file without discovery or merging.
+
 ## Environment Overrides
 
 Automatically loads environment-specific configurations:

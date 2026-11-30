@@ -4,7 +4,8 @@
 
 import { readFile as fsReadFile, stat as fsStat } from 'node:fs/promises';
 import { existsSync, watch as fsWatch } from 'node:fs';
-import { dirname, join, normalize, resolve, isAbsolute as pathIsAbsolute } from 'node:path';
+import { dirname, join, normalize, resolve, posix, win32 } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { ConfigParser } from '../types.js';
 import { ConfigNotFoundError, ParseError } from '../errors.js';
 
@@ -109,7 +110,7 @@ export function findConfigFiles(
   name: string,
   cwd: string,
   env: string,
-  extensions: string[] = ['.yaml', '.yml', '.json', '.toml', '.ini', '.env']
+  extensions: string[] = ['.yaml', '.yml', '.json', '.toml', '.ini', '.env', '.ts', '.mts']
 ): string[] {
   const files: string[] = [];
   const baseName = `${name}.config`;
@@ -213,6 +214,35 @@ export function detectFormat(
 }
 
 /**
+ * Loads a deployment-owned TypeScript source using Node's module loader.
+ */
+export async function loadTypeScriptSource(filePath: string): Promise<Record<string, unknown>> {
+  const metadata = await fsStat(filePath, { bigint: true }).catch((error: unknown) => {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      throw new ConfigNotFoundError(filePath);
+    }
+    throw new ParseError('Could not read TypeScript configuration', filePath);
+  });
+  const url = pathToFileURL(filePath);
+  // Reload the entry when it changes without re-evaluating an unchanged module.
+  url.searchParams.set('version', [metadata.ino, metadata.mtimeNs, metadata.ctimeNs].join('-'));
+
+  try {
+    const { default: data }: { default?: unknown } = await import(url.href);
+    if (data && typeof data === 'object') {
+      const prototype: unknown = Object.getPrototypeOf(data);
+      if (prototype === Object.prototype || prototype === null) {
+        return data as Record<string, unknown>;
+      }
+    }
+  } catch {
+    throw new ParseError('Could not load TypeScript configuration', filePath);
+  }
+
+  throw new ParseError('TypeScript configuration must default-export an object', filePath);
+}
+
+/**
  * Watches a file for changes.
  *
  * @param filePath - Path to file
@@ -303,9 +333,7 @@ export function getExtension(filePath: string): string {
  * ```
  */
 export function isAbsolute(path: string): boolean {
-  // Use Node.js path.isAbsolute for platform-specific check
-  // Also check for Unix-style paths on Windows (starting with /)
-  return pathIsAbsolute(path) || path.startsWith('/');
+  return posix.isAbsolute(path) || win32.isAbsolute(path);
 }
 
 /**

@@ -4,7 +4,7 @@
 
 import { get, set, has, deletePath, deepClone } from './utils/path.js';
 import { mergeConfigs } from './utils/deep-merge.js';
-import { findConfigFiles, detectFormat } from './utils/file.js';
+import { detectFormat, findConfigFiles, loadTypeScriptSource, resolvePaths } from './utils/file.js';
 import { parserRegistry } from './parsers/index.js';
 import { createKernel } from './kernel.js';
 import { ConfigNotFoundError, RequiredFieldError } from './errors.js';
@@ -317,34 +317,29 @@ export class ConfigImpl<T = unknown> implements Config<T> {
   async load(): Promise<void> {
     const cwd = this.options.cwd || process.cwd();
     const env = this.options.env || process.env.NODE_ENV || 'development';
-    const envs = this.options.environments || ['development', 'staging', 'production'];
+    const explicitFiles = new Set(resolvePaths(this.options.paths ?? [], cwd));
+    const discoveredFiles = findConfigFiles(this.options.name, cwd, env);
+    this.configFiles = [...discoveredFiles.filter(file => !explicitFiles.has(file)), ...explicitFiles];
 
-    // Find config files
-    this.configFiles = findConfigFiles(this.options.name, cwd, env);
-
-    if (this.configFiles.length === 0 && (!this.options.paths || this.options.paths.length === 0)) {
+    if (this.configFiles.length === 0) {
       throw new ConfigNotFoundError(
         `No configuration files found for '${this.options.name}' in ${cwd}`
       );
-    }
-
-    // Add explicit paths if provided
-    if (this.options.paths) {
-      for (const path of this.options.paths) {
-        this.configFiles.push(path);
-      }
     }
 
     // Load and parse each config file
     const configs: Record<string, unknown>[] = [];
 
     for (const file of this.configFiles) {
+      const parser = parserRegistry.detect(file);
+      if (!parser && detectFormat(file) === 'typescript') {
+        configs.push(await loadTypeScriptSource(file));
+        continue;
+      }
+
       try {
         const content = await this.kernel.fs.readFile(file);
-        const format = detectFormat(file);
 
-        // Get parser
-        const parser = parserRegistry.detect(file);
         if (!parser) {
           console.warn(`No parser found for file: ${file}`);
           continue;

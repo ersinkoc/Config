@@ -52,6 +52,7 @@ export {
   resolvePaths,
   findConfigFiles,
   detectFormat,
+  loadTypeScriptSource,
   watchFile,
 } from './utils/file.js';
 export {

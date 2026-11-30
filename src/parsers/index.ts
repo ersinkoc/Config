@@ -85,7 +85,7 @@ export class ParserRegistry {
    */
   detect(filePath: string): ConfigParser | undefined {
     // Remove query string if present
-    const pathWithoutQuery = filePath.split('?')[0];
+    const [pathWithoutQuery = ''] = filePath.split('?');
 
     // Try to match the longest known extension first (for cases like .tar.gz)
     const knownExtensions = Array.from(this.parsers.keys()).sort(

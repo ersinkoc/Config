@@ -24,6 +24,7 @@ jest.mock('../kernel.js', () => ({
 }));
 
 jest.mock('../utils/file.js', () => ({
+  ...jest.requireActual('../utils/file.js'),
   findConfigFiles: jest.fn(() => []),
   detectFormat: jest.fn(() => 'json'),
 }));

@@ -16,7 +16,7 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
     "lib": ["ES2022"],
-    "types": ["node", "vitest/globals"]
+    "types": ["node", "jest"]
   },
   "include": [
     "src/**/*",

@@ -1,0 +1,29 @@
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const project = mkdtempSync(join(tmpdir(), 'oxog-package-'))
+const root = fileURLToPath(new URL('../', import.meta.url))
+const npm = process.env.npm_execpath
+const run = (args, cwd) => execFileSync(process.execPath, args, { cwd, stdio: 'inherit' })
+
+try {
+  const [{ filename }] = JSON.parse(execFileSync(process.execPath, [
+    npm, 'pack', '--ignore-scripts', '--json', '--pack-destination', project,
+  ], { cwd: root, encoding: 'utf8' }))
+  writeFileSync(join(project, 'package.json'), '{"private":true}')
+  run([npm, 'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
+    '--no-package-lock', join(project, filename)], project)
+
+  for (const fixture of ['package-import.mts', 'package-require.cts', 'typescript-source.test.mjs']) {
+    copyFileSync(join(root, 'tests', fixture), join(project, fixture))
+  }
+  run([join(root, 'node_modules/typescript/bin/tsc'), '--noEmit', '--strict', '--module',
+    'NodeNext', '--verbatimModuleSyntax', '--typeRoots', join(root, 'node_modules/@types'),
+    '--types', 'node', 'package-import.mts', 'package-require.cts'], project)
+  run(['--test', 'typescript-source.test.mjs'], project)
+} finally {
+  rmSync(project, { recursive: true, force: true })
+}
