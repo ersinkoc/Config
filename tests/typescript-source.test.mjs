@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -107,4 +107,12 @@ test('reads a single TypeScript source through the public file loader', async t 
   await writeFile(file, 'export default { port: 3000 };');
 
   assert.deepEqual(await loadTypeScriptSource(file), { port: 3000 });
+});
+
+test('preserves strict mode in both CommonJS bundles', async () => {
+  const require = createRequire(import.meta.url);
+  for (const entry of ['@oxog/config', '@oxog/config/plugins']) {
+    const bundle = await readFile(require.resolve(entry), 'utf8');
+    assert.match(bundle, /^['"]use strict['"];\s*/u);
+  }
 });
