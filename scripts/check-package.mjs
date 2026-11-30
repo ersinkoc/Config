@@ -7,15 +7,19 @@ import { fileURLToPath } from 'node:url'
 const project = mkdtempSync(join(tmpdir(), 'oxog-package-'))
 const root = fileURLToPath(new URL('../', import.meta.url))
 const npm = process.env.npm_execpath
-const run = (args, cwd) => execFileSync(process.execPath, args, { cwd, stdio: 'inherit' })
+const run = (args, cwd, env = process.env) => execFileSync(process.execPath, args, { cwd, env, stdio: 'inherit' })
 
 try {
   const [{ filename }] = JSON.parse(execFileSync(process.execPath, [
     npm, 'pack', '--ignore-scripts', '--json', '--pack-destination', project,
   ], { cwd: root, encoding: 'utf8' }))
   writeFileSync(join(project, 'package.json'), '{"private":true}')
+  // npm can export the user's allow-scripts setting as an invalid project install flag.
+  const installEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
+    name.toLowerCase() !== 'npm_config_allow_scripts'
+  ))
   run([npm, 'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
-    '--no-package-lock', join(project, filename)], project)
+    '--no-package-lock', join(project, filename)], project, installEnv)
 
   for (const fixture of ['package-import.mts', 'package-require.cts', 'typescript-source.test.mjs']) {
     copyFileSync(join(root, 'tests', fixture), join(project, fixture))
