@@ -3,32 +3,27 @@ import { CodeBlockIDE } from '../code/CodeBlockIDE';
 export function QuickStart() {
   const basicCode = `import { loadConfig } from '@oxog/config';
 
-// Load configuration
-const config = await loadConfig({
-  name: 'myapp',
-  paths: ['./config.yaml'],
-  env: process.env.NODE_ENV || 'development',
-});
-
-// Access values
-const port = config.get('port');
-const dbHost = config.get('database.host');
-
-// Type-safe access
 interface AppConfig {
   port: number;
-  database: { host: string; port: number };
+  database: { host: string; port: number; name: string };
 }
 
-const typedConfig = await loadConfig<AppConfig>({ name: 'myapp' });
-const port: number = typedConfig.get('port');`;
+// Loads myapp.config.yaml, then myapp.config.<env>.yaml and
+// myapp.config.local.yaml if present, then MYAPP_* environment variables
+const config = await loadConfig<AppConfig>({ name: 'myapp' });
+
+// Typed access with dot paths
+const port = config.get('port');            // number
+const dbHost = config.get('database.host'); // string
+
+// Untyped paths accept a default
+const timeout = config.get('server.timeout', 5000);`;
 
   const yamlConfig = `port: 3000
 database:
   host: localhost
   port: 5432
   name: myapp
-
 server:
   plugins:
     - auth
@@ -59,7 +54,7 @@ server:
           <CodeBlockIDE
             code={yamlConfig}
             language="yaml"
-            filename="config.yaml"
+            filename="myapp.config.yaml"
           />
         </div>
 

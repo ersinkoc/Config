@@ -8,9 +8,9 @@ export function Introduction() {
 
       <div className="prose prose-lg dark:prose-invert max-w-none">
         <p className="text-xl text-muted-foreground mb-8">
-          @oxog/config is a zero-dependency configuration loader with multi-format support,
-          environment merging, and plugin-based extensibility. Built for modern applications
-          that need flexible, type-safe configuration management.
+          @oxog/config is a zero-dependency configuration loader for Node.js. It loads JSON, YAML, TOML, INI,
+          .env and TypeScript files, layers them with defaults and environment variables, and gives you typed
+          access, schema validation, interpolation, encrypted secrets and hot reload.
         </p>
 
         {/* Motivation */}
@@ -20,10 +20,10 @@ export function Introduction() {
           either lack features or come with heavy dependencies. We built @oxog/config to solve this:
         </p>
         <ul>
-          <li><strong>No dependency bloat:</strong> dotenv is minimal but limited; config pulls in dependencies; convict adds validation but with overhead</li>
-          <li><strong>One library, all formats:</strong> Instead of using dotenv + js-yaml + toml-parser, use a single unified solution</li>
-          <li><strong>Production-ready:</strong> Built-in encryption, validation, and hot-reload without additional packages</li>
-          <li><strong>TypeScript-first:</strong> Full type inference and type-safe access, not just type definitions bolted on</li>
+          <li><strong>No dependency bloat:</strong> no runtime dependencies, only Node.js built-ins</li>
+          <li><strong>One library, all formats:</strong> one loader for JSON, YAML, TOML, INI, .env and TypeScript files</li>
+          <li><strong>Fails loudly:</strong> syntax errors, missing files, bad environment values and schema violations throw instead of producing partial configuration</li>
+          <li><strong>TypeScript-first:</strong> typed dot paths, so <code>config.get('database.port')</code> is a <code>number</code></li>
         </ul>
 
         {/* Key Features */}
@@ -40,36 +40,37 @@ export function Introduction() {
           <div className="p-4 rounded-lg border border-border bg-card">
             <h3 className="font-semibold mb-2">Multi-Format Support</h3>
             <p className="text-sm text-muted-foreground">
-              JSON, YAML, TOML, INI, and ENV formats all work out of the box with automatic
-              format detection based on file extension.
+              JSON, YAML, TOML, INI and .env files, plus TypeScript/JavaScript modules, with the
+              format detected from the file extension.
             </p>
           </div>
           <div className="p-4 rounded-lg border border-border bg-card">
-            <h3 className="font-semibold mb-2">Environment Merging</h3>
+            <h3 className="font-semibold mb-2">Layered Sources</h3>
             <p className="text-sm text-muted-foreground">
-              Automatically merge base configuration with environment-specific overrides.
-              config.yaml + config.production.yaml = production config.
+              Defaults, <code>myapp.config.yaml</code>, <code>myapp.config.production.yaml</code>,{' '}
+              <code>myapp.config.local.yaml</code>, explicit paths and <code>MYAPP_*</code> environment
+              variables are merged in that order.
             </p>
           </div>
           <div className="p-4 rounded-lg border border-border bg-card">
             <h3 className="font-semibold mb-2">Plugin Architecture</h3>
             <p className="text-sm text-muted-foreground">
-              Micro-kernel design with a minimal core. All functionality is provided through
-              plugins that you can enable, disable, or replace.
+              Validation, interpolation, secret decryption and file watching are plugins. Your own
+              plugins can hook into loading, parsing, merging, get/set and change events.
             </p>
           </div>
           <div className="p-4 rounded-lg border border-border bg-card">
             <h3 className="font-semibold mb-2">Type Safety</h3>
             <p className="text-sm text-muted-foreground">
-              Full TypeScript support with generic type inference. Define your config interface
-              and get compile-time type checking on all access.
+              Pass your config interface to <code>loadConfig&lt;T&gt;()</code> and dot paths are
+              type-checked, with the value type inferred.
             </p>
           </div>
           <div className="p-4 rounded-lg border border-border bg-card">
             <h3 className="font-semibold mb-2">Hot Reload</h3>
             <p className="text-sm text-muted-foreground">
-              Watch configuration files for changes and automatically reload. Get notified
-              of changes through events so you can react accordingly.
+              Watch configuration files and reload on change. One <code>change</code> event per changed
+              path; a broken edit keeps the last good configuration.
             </p>
           </div>
         </div>
@@ -77,8 +78,8 @@ export function Introduction() {
         {/* Architecture */}
         <h2>Architecture</h2>
         <p>
-          @oxog/config follows a micro-kernel architecture. The kernel is minimal and handles only the
-          essentials: plugin management, event bus, and lifecycle. Everything else is a plugin.
+          @oxog/config follows a micro-kernel architecture. The kernel provides plugin management, an event bus,
+          file access and a value cache; the config instance loads and merges sources and runs plugin hooks.
         </p>
 
         <CodeBlockIDE
@@ -91,14 +92,14 @@ export function Introduction() {
 │                        Plugin Registry                           │
 │           use() · register() · unregister() · list()            │
 ├──────────┬──────────┬──────────┬──────────┬────────────────────┤
-│  JSON    │  YAML    │  TOML    │  INI     │  ENV Parser        │
-│  Parser  │  Parser  │  Parser  │  Parser  │  + Env Vars        │
+│  JSON    │  YAML    │  TOML    │  INI     │  .env Parser       │
+│  Parser  │  Parser  │  Parser  │  Parser  │  + Env Overrides   │
 ├──────────┴──────────┴──────────┴──────────┴────────────────────┤
 │                      Optional Plugins                            │
-│    Validation · Encryption · Interpolation · Watch · Cache     │
+│        Validation · Encryption · Interpolation · Watch         │
 ├─────────────────────────────────────────────────────────────────┤
 │                        Micro Kernel                              │
-│        Event Bus · Lifecycle · Error Boundary · Deep Merge      │
+│        Event Bus · Plugin Manager · File Access · Cache         │
 └─────────────────────────────────────────────────────────────────┘`}
           language="text"
           filename="architecture.txt"
@@ -108,20 +109,19 @@ export function Introduction() {
         <h3>Core Components</h3>
         <ul>
           <li>
-            <strong>Micro Kernel:</strong> The foundation that manages plugin lifecycle, provides the event bus
-            for inter-plugin communication, and handles error boundaries.
+            <strong>Micro Kernel:</strong> Manages plugin installation and provides the event bus
+            (e.g. <code>config:loaded</code>), file access and a value cache.
           </li>
           <li>
-            <strong>Plugin Registry:</strong> Manages plugin registration, ordering (via priority), and provides
-            hooks for plugins to interact with the configuration lifecycle.
+            <strong>Plugin Registry:</strong> Keeps the installed plugins. Their hooks run in the order the
+            plugins were listed; errors thrown by a hook propagate as <code>PluginError</code>.
           </li>
           <li>
             <strong>Config Instance:</strong> The public API you interact with. Provides methods to access,
             modify, and watch configuration values.
           </li>
           <li>
-            <strong>Parsers:</strong> Each file format has its own parser plugin. Parsers are automatically
-            selected based on file extension.
+            <strong>Parsers:</strong> Each file format has a built-in parser, selected by file extension.
           </li>
         </ul>
 
@@ -130,32 +130,36 @@ export function Introduction() {
         <p>When you call <code>loadConfig()</code>, the following happens:</p>
 
         <ol>
-          <li><strong>Initialize Kernel:</strong> Create the micro-kernel with event bus and plugin registry</li>
-          <li><strong>Register Plugins:</strong> Load core plugins (parsers, merge) and user-specified plugins</li>
-          <li><strong>Discover Files:</strong> Find configuration files matching the specified paths and patterns</li>
-          <li><strong>Parse Files:</strong> Each file is parsed by its corresponding format plugin</li>
-          <li><strong>Environment Merge:</strong> If an environment is specified, merge environment-specific configs</li>
-          <li><strong>Apply Defaults:</strong> Merge with default values (lowest priority)</li>
-          <li><strong>Plugin Processing:</strong> Each plugin's <code>onLoad</code> hook processes the configuration</li>
-          <li><strong>Return Instance:</strong> Return the Config instance with all methods ready to use</li>
+          <li><strong>Before Load:</strong> Each plugin's <code>onBeforeLoad</code> hook may adjust the load options</li>
+          <li><strong>Check Environment:</strong> The environment is <code>env</code>, else <code>NODE_ENV</code>, else <code>development</code>; with <code>environments</code> set, other values throw</li>
+          <li><strong>Discover Files:</strong> <code>&lt;name&gt;.config.*</code>, <code>&lt;name&gt;.config.&lt;env&gt;.*</code>, <code>&lt;name&gt;.config.local.*</code> and <code>.env</code> files in <code>cwd</code>, then the <code>paths</code> you list (which must exist)</li>
+          <li><strong>Parse Files:</strong> Each file is parsed by its format's parser, then passed through <code>onAfterParse</code> hooks; syntax errors throw <code>ParseError</code></li>
+          <li><strong>Merge:</strong> <code>defaults</code> and the files are merged in order using <code>mergeStrategy</code></li>
+          <li><strong>Environment Overrides:</strong> Prefixed variables from <code>process.env</code> and <code>.env</code> files override values</li>
+          <li><strong>After Merge:</strong> <code>onAfterMerge</code> hooks run (interpolation, decryption, validation), then <code>required</code> paths are checked</li>
+          <li><strong>Return Instance:</strong> The Config instance is returned; with <code>watch</code> enabled, files are watched</li>
         </ol>
 
         <CodeBlockIDE
-          code={`// The loading process
+          code={`import { loadConfig } from '@oxog/config';
+import { validationPlugin } from '@oxog/config/plugins';
+
 const config = await loadConfig({
-  name: 'myapp',
-  paths: ['./config.yaml'],           // 1. Discover files
-  env: 'production',                   // 2. Environment for merging
-  environments: ['dev', 'production'], // 3. Valid environments
-  defaults: { port: 3000 },           // 4. Default values
-  plugins: [validationPlugin(...)],   // 5. Custom plugins
+  name: 'myapp',                                   // myapp.config.* files, MYAPP_ variables
+  env: 'production',                               // also loads myapp.config.production.*
+  environments: ['development', 'production'],     // any other env throws
+  paths: ['./secrets.json'],                       // extra file, must exist
+  defaults: { port: 3000 },                        // lowest priority
+  plugins: [validationPlugin({ schema: { type: 'object', required: ['port'] } })],
 });
 
-// Resolution order (highest priority first):
-// 1. Environment variables (if envPrefix set)
-// 2. config.production.yaml (environment-specific)
-// 3. config.yaml (base config)
-// 4. defaults`}
+// Merge order (later wins):
+// 1. defaults
+// 2. myapp.config.yaml           (base)
+// 3. myapp.config.production.yaml (environment)
+// 4. myapp.config.local.yaml     (local, keep out of version control)
+// 5. ./secrets.json              (paths)
+// 6. MYAPP_* environment variables (process.env and .env files)`}
           language="typescript"
           filename="loading-process.ts"
         />
@@ -169,35 +173,36 @@ const config = await loadConfig({
 
         <ul>
           <li>
-            <strong>YAML Parser:</strong> Full YAML 1.2 support including anchors, aliases, multi-line strings,
-            and complex nested structures. No js-yaml dependency.
+            <strong>YAML Parser:</strong> YAML 1.2 core schema with anchors and aliases, block scalars and
+            flow collections. No js-yaml dependency.
           </li>
           <li>
-            <strong>TOML Parser:</strong> Complete TOML 1.0 support with tables, arrays of tables, inline tables,
-            and all value types. No @iarna/toml dependency.
+            <strong>TOML Parser:</strong> TOML 1.0 with tables, arrays of tables, inline tables, dates and
+            multi-line strings. No @iarna/toml dependency.
           </li>
           <li>
             <strong>INI Parser:</strong> Standard INI format with sections, values, and comment support.
           </li>
           <li>
-            <strong>ENV Parser:</strong> Dotenv-compatible parser with quote handling, multiline values,
-            and variable expansion.
+            <strong>.env Parser:</strong> Quoted and multi-line values, <code>export</code> lines, comments and
+            <code>$VAR</code> / <code>{'${VAR:-default}'}</code> expansion.
           </li>
           <li>
             <strong>Deep Merge:</strong> Intelligent deep merge with configurable strategies for objects,
             arrays, and specific paths. No lodash.merge dependency.
           </li>
           <li>
-            <strong>File Watcher:</strong> Native fs.watch-based file watching with debouncing and
-            error recovery. No chokidar dependency.
+            <strong>File Watcher:</strong> <code>fs.watch</code>-based watching with debouncing that follows
+            atomic saves. No chokidar dependency.
           </li>
           <li>
             <strong>AES-256-GCM Encryption:</strong> Secure encryption for sensitive configuration values
             using Node.js crypto module.
           </li>
           <li>
-            <strong>JSON Schema Validation:</strong> Built-in JSON Schema draft-07 validation for
-            configuration validation. No ajv dependency.
+            <strong>Schema Validation:</strong> A JSON Schema subset (types, enum, const, default, bounds,
+            pattern, format, required, additionalProperties, anyOf/oneOf/allOf/not) that reports every issue.
+            No ajv dependency.
           </li>
         </ul>
 
@@ -236,18 +241,14 @@ interface AppConfig {
   };
 }
 
-// Load configuration
-const config = await loadConfig<AppConfig>({
-  name: 'myapp',
-  paths: ['./config.yaml'],
-  env: process.env.NODE_ENV || 'development',
-});
+// Load myapp.config.yaml (plus environment and local files, if present)
+const config = await loadConfig<AppConfig>({ name: 'myapp' });
 
-// Access values with dot notation
-const port = config.get('port');
-const dbHost = config.get('database.host');
+// Access values with dot notation (typed from AppConfig)
+const port = config.get('port');            // number
+const dbHost = config.get('database.host'); // string
 
-// With default values
+// Paths outside AppConfig accept a default
 const timeout = config.get('server.timeout', 5000);
 
 // Check existence
@@ -261,7 +262,7 @@ console.log(\`Server starting on port \${port}...\`);`}
         />
 
         <p>
-          Create a <code>config.yaml</code> file:
+          Create a <code>myapp.config.yaml</code> file next to it:
         </p>
 
         <CodeBlockIDE
@@ -275,7 +276,7 @@ database:
 server:
   timeout: 30000`}
           language="yaml"
-          filename="config.yaml"
+          filename="myapp.config.yaml"
         />
 
         {/* Next Steps */}

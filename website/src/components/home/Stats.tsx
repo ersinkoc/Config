@@ -7,12 +7,12 @@ export function Stats() {
           <div className="text-sm text-muted-foreground">Runtime Dependencies</div>
         </div>
         <div className="text-center">
-          <div className="text-3xl font-bold mb-1">&lt;5KB</div>
-          <div className="text-sm text-muted-foreground">Gzipped</div>
+          <div className="text-3xl font-bold mb-1">~18 KB</div>
+          <div className="text-sm text-muted-foreground">Min + gzip</div>
         </div>
         <div className="text-center">
-          <div className="text-3xl font-bold mb-1">5</div>
-          <div className="text-sm text-muted-foreground">Config Formats</div>
+          <div className="text-3xl font-bold mb-1">6</div>
+          <div className="text-sm text-muted-foreground">File Formats</div>
         </div>
         <div className="text-center">
           <div className="text-3xl font-bold mb-1">100%</div>

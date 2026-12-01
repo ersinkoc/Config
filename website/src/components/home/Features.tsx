@@ -4,32 +4,32 @@ const features = [
   {
     icon: FileText,
     title: 'Multi-Format Support',
-    description: 'Load configurations in JSON, YAML, TOML, INI, and ENV formats with automatic detection',
+    description: 'JSON, YAML, TOML, INI, .env and TypeScript/JavaScript modules, detected by file extension',
   },
   {
     icon: Layers,
-    title: 'Environment Merging',
-    description: 'Intelligent environment-based overrides with configurable resolution order',
+    title: 'Layered Sources',
+    description: 'defaults, base file, environment file, local file, explicit paths, then prefixed environment variables',
   },
   {
     icon: Puzzle,
     title: 'Plugin Architecture',
-    description: 'Micro-kernel plugin system for extensibility and modular loading',
+    description: 'Validation, interpolation, secret decryption and file watching as plugins, plus your own load hooks',
   },
   {
     icon: Settings,
     title: 'Deep Merging',
-    description: 'Flexible merge strategies with support for replace, merge, append, and unique operations',
+    description: 'Merge or replace objects; replace, append, prepend or unique arrays; per-path strategies',
   },
   {
     icon: Zap,
     title: 'Hot Reload',
-    description: 'Watch configuration files for changes and automatically reload with event notifications',
+    description: 'Watch files, get one change event per changed path; a broken edit keeps the last good configuration',
   },
   {
     icon: Shield,
     title: 'Type Safety',
-    description: 'Full TypeScript support with generic type inference for type-safe configuration access',
+    description: "Typed dot paths: config.get('database.port') is a number when your config type says so",
   },
 ];
 

@@ -19,7 +19,7 @@ export function Hero() {
         </h1>
 
         <p className="text-xl md:text-2xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-          Zero-dependency configuration loader with multi-format support, environment merging, and plugin-based extensibility
+          Zero-dependency configuration loader for Node.js: JSON, YAML, TOML, INI, .env and TypeScript files, environment variable overrides, validation and hot reload
         </p>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">

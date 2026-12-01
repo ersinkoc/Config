@@ -10,8 +10,9 @@ export function Installation() {
   const requirements = `# Node.js 18 or higher
 node --version
 # v18.0.0 or higher
+# (TypeScript config files need Node 22.18+ / 24+ type stripping)
 
-# TypeScript 5.0 or higher
+# TypeScript 5.0 or higher (optional, for typed access)
 npm install -D typescript@^5.0.0`;
 
   const tsconfig = `{
@@ -28,10 +29,8 @@ npm install -D typescript@^5.0.0`;
 
   const exampleImport = `import { loadConfig } from '@oxog/config';
 
-const config = await loadConfig({
-  name: 'myapp',
-  paths: ['./config.yaml'],
-});
+// Reads myapp.config.{yaml,yml,json,toml,ini,ts,mts} from the current directory
+const config = await loadConfig({ name: 'myapp' });
 
 console.log(config.get('port'));`;
 
@@ -97,7 +96,7 @@ console.log(config.get('port'));`;
         <p>Now that you have @oxog/config installed:</p>
         <ul>
           <li>Read the <a href="/docs/introduction" className="text-primary hover:underline">Introduction</a> to understand the architecture</li>
-          <li>Check out <a href="/docs/quick-start" className="text-primary hover:underline">Quick Start</a> for a basic example</li>
+          <li>Read <a href="/docs/configuration" className="text-primary hover:underline">Configuration</a> for every load option</li>
           <li>Browse the <a href="/api" className="text-primary hover:underline">API Reference</a> for detailed documentation</li>
           <li>See <a href="/examples" className="text-primary hover:underline">Examples</a> for real-world use cases</li>
         </ul>

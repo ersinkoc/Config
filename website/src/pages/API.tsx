@@ -1,5 +1,22 @@
 import { CodeBlockIDE } from '../components/code/CodeBlockIDE';
 
+const cell = 'border border-border px-4 py-2';
+
+const corePlugins: [string, string][] = [
+  ['mergePlugin(strategies?)', 'Sets the merge strategy used when loadConfig() gets no mergeStrategy'],
+  ['defaultsPlugin(defaults?, required?)', 'Fills missing (nested) values after merging and checks required paths'],
+  ['jsonParserPlugin(), envParserPlugin()', 'No-ops kept for compatibility: the parsers are built in'],
+];
+
+const optionalPlugins: [string, string][] = [
+  ['validationPlugin({ schema, useDefaults? })', 'JSON Schema subset validation; throws ValidationError with every issue'],
+  ['encryptionPlugin({ key? })', 'Decrypts ENC: values (AES-256-GCM); key defaults to CONFIG_ENCRYPTION_KEY'],
+  ['interpolationPlugin({ env?, allowEnv? })', 'Resolves ${path}, ${env:VAR}, ${x:-fallback}; $${x} for a literal'],
+  ['watchPlugin({ debounce?, persistent? })', 'Turns on file watching with these options'],
+  ['yamlParserPlugin(), tomlParserPlugin(), iniParserPlugin()', 'No-ops kept for compatibility: the parsers are built in'],
+  ['cachePlugin()', 'Deprecated, no effect: values are read from memory'],
+];
+
 export function API() {
   return (
     <div className="py-12 max-w-4xl">
@@ -14,14 +31,12 @@ export function API() {
         <h2 id="loadconfig">loadConfig(options)</h2>
         <p>
           The main entry point for loading configuration. Returns a Promise that resolves to a Config instance
-          with all your configuration data loaded and merged.
+          with all your configuration data loaded and merged. Loading errors are thrown, never logged.
         </p>
 
         <h3>Type Signature</h3>
         <CodeBlockIDE
-          code={`function loadConfig<T extends Record<string, unknown> = Record<string, unknown>>(
-  options: LoadOptions
-): Promise<Config<T>>`}
+          code={`function loadConfig<T = unknown>(options: LoadOptions): Promise<Config<T>>`}
           language="typescript"
           filename="signature.ts"
           showLineNumbers={false}
@@ -30,28 +45,31 @@ export function API() {
         <h3>Options</h3>
         <CodeBlockIDE
           code={`interface LoadOptions {
-  // Required: Unique name for this configuration
+  // Required: file names (<name>.config.*) and default env prefix
   name: string;
 
-  // Paths to configuration files (supports glob patterns)
+  // Extra files, merged after discovered files; must exist (no globs)
   paths?: string[];
 
-  // Base directory for resolving paths (default: process.cwd())
+  // Directory to search and resolve paths against (default: process.cwd())
   cwd?: string;
 
-  // Current environment (e.g., 'development', 'production')
+  // Current environment (default: NODE_ENV, else 'development')
   env?: string;
 
-  // List of valid environments for validation
+  // Allowed environments; others throw INVALID_ENVIRONMENT
   environments?: string[];
 
-  // Prefix for environment variables (e.g., 'APP_')
-  envPrefix?: string;
+  // Env override prefix (default: upper-cased name + '_'); false disables
+  envPrefix?: string | false;
 
-  // Default values applied before file loading
+  // Nesting separator for env overrides (default: '__')
+  envSeparator?: string;
+
+  // Lowest-priority values
   defaults?: Record<string, unknown>;
 
-  // Required keys that must exist (throws if missing)
+  // Paths that must exist after loading (RequiredFieldError)
   required?: string[];
 
   // How to merge configurations from multiple sources
@@ -61,9 +79,9 @@ export function API() {
   watch?: boolean;
 
   // File watching options
-  watchOptions?: WatchOptions;
+  watchOptions?: WatchOptions; // { debounce?: number; persistent?: boolean }
 
-  // Plugins to extend functionality
+  // Plugins applied to the initial load
   plugins?: ConfigPlugin[];
 }`}
           language="typescript"
@@ -74,17 +92,13 @@ export function API() {
         <CodeBlockIDE
           code={`import { loadConfig } from '@oxog/config';
 
-// Basic usage
-const config = await loadConfig({
-  name: 'myapp',
-  paths: ['./config.yaml'],
-});
+// Basic usage: myapp.config.* in the current directory
+const config = await loadConfig({ name: 'myapp' });
 
 // With environment and defaults
-const config = await loadConfig({
+const prodConfig = await loadConfig({
   name: 'myapp',
-  paths: ['./config/*.yaml'],
-  env: process.env.NODE_ENV || 'development',
+  env: process.env.NODE_ENV ?? 'development',
   environments: ['development', 'staging', 'production'],
   defaults: {
     port: 3000,
@@ -102,26 +116,41 @@ interface AppConfig {
   };
 }
 
-const config = await loadConfig<AppConfig>({
-  name: 'myapp',
-  paths: ['./config.yaml'],
-});`}
+const typedConfig = await loadConfig<AppConfig>({ name: 'myapp' });`}
           language="typescript"
           filename="examples.ts"
+        />
+
+        {/* Other entry points */}
+        <h3>createConfig(data, plugins?) / defineConfig(data)</h3>
+        <p>
+          <code>createConfig()</code> builds an in-memory Config from a copy of <code>data</code>; it never reads files
+          or environment variables. <code>defineConfig()</code> returns its argument unchanged and is used to type
+          configuration modules such as <code>myapp.config.mts</code>.
+        </p>
+        <CodeBlockIDE
+          code={`import { createConfig, defineConfig } from '@oxog/config';
+
+const config = createConfig({ port: 3000, database: { host: 'localhost' } });
+config.get('database.host'); // 'localhost'
+
+// myapp.config.mts
+export default defineConfig({ port: 3000, database: { host: 'localhost' } });`}
+          language="typescript"
+          filename="create-config.ts"
         />
 
         {/* Config Instance */}
         <h2 id="config-instance">Config Instance</h2>
         <p>
-          The Config instance returned by <code>loadConfig()</code> provides methods
-          to access and manipulate configuration values.
+          The Config instance provides methods to access and modify configuration values.
         </p>
 
-        {/* get */}
-        <h3 id="get">get&lt;V&gt;(path, defaultValue?)</h3>
+        <h3 id="get">get(path, defaultValue?)</h3>
         <p>
-          Retrieves a value at the specified path using dot notation. Returns the default value
-          if the path doesn't exist.
+          Get a configuration value by dot path (<code>a.b</code>, <code>list[0].name</code>). With a typed config, known
+          paths are type-checked and their value type is inferred; other paths return <code>unknown</code> or the type of
+          the default value.
         </p>
 
         <CodeBlockIDE
@@ -133,23 +162,22 @@ const dbHost = config.get('database.host'); // 'localhost'
 const dbPort = config.get('database.port'); // 5432
 
 // Get with default value
-const timeout = config.get('server.timeout', 5000); // returns 5000 if not set
+const timeout = config.get('server.timeout', 5000); // 5000 if not set
 
 // Get array values
 const features = config.get('features'); // ['auth', 'logging']
-const firstFeature = config.get('features.0'); // 'auth'
+const firstFeature = config.get('features[0]'); // 'auth'
 
-// Type-safe get (with generic config)
-const port: number = config.get('port');`}
+// Type-safe get (with a typed config)
+const typedPort: number = typedConfig.get('port');`}
           language="typescript"
           filename="get-examples.ts"
         />
 
-        {/* set */}
         <h3 id="set">set(path, value)</h3>
         <p>
-          Sets a value at the specified path. Creates nested objects as needed.
-          Emits a 'change' event when called.
+          Set a configuration value. Missing parent objects are created. The change is in memory only and is replaced on
+          the next reload.
         </p>
 
         <CodeBlockIDE
@@ -172,11 +200,9 @@ config.set('features', ['auth', 'logging', 'caching']);`}
           filename="set-examples.ts"
         />
 
-        {/* has */}
         <h3 id="has">has(path)</h3>
         <p>
-          Checks if a path exists in the configuration. Returns <code>true</code> even if the value
-          is <code>null</code> or <code>undefined</code>.
+          Check if a configuration path exists.
         </p>
 
         <CodeBlockIDE
@@ -184,8 +210,8 @@ config.set('features', ['auth', 'logging', 'caching']);`}
   console.log('Database is configured');
 }
 
-if (config.has('features.auth')) {
-  console.log('Auth feature enabled');
+if (config.has('features[0]')) {
+  console.log('At least one feature enabled');
 }
 
 // Check before accessing
@@ -196,11 +222,9 @@ const timeout = config.has('server.timeout')
           filename="has-examples.ts"
         />
 
-        {/* delete */}
         <h3 id="delete">delete(path)</h3>
         <p>
-          Removes a value at the specified path. Returns <code>true</code> if the path existed
-          and was deleted, <code>false</code> otherwise.
+          Delete a configuration value. Returns <code>true</code> if something was deleted.
         </p>
 
         <CodeBlockIDE
@@ -208,7 +232,7 @@ const timeout = config.has('server.timeout')
 config.delete('server.debug');
 
 // Delete nested value
-config.delete('database.credentials.password');
+const removed = config.delete('database.credentials.password'); // true or false
 
 // Conditional delete
 if (process.env.NODE_ENV === 'production') {
@@ -218,11 +242,10 @@ if (process.env.NODE_ENV === 'production') {
           filename="delete-examples.ts"
         />
 
-        {/* toObject */}
-        <h3 id="toobject">toObject()</h3>
+        <h3 id="toobject">toObject() / toJSON() / files()</h3>
         <p>
-          Returns the entire configuration as a plain JavaScript object.
-          Useful for serialization or passing to other libraries.
+          <code>toObject()</code> and <code>toJSON()</code> return a deep copy as a plain object, so{' '}
+          <code>JSON.stringify(config)</code> works. <code>files()</code> lists the loaded files in merge order.
         </p>
 
         <CodeBlockIDE
@@ -230,24 +253,22 @@ if (process.env.NODE_ENV === 'production') {
 const allConfig = config.toObject();
 console.log(JSON.stringify(allConfig, null, 2));
 
-// Pass to other libraries
-const db = new Database(config.toObject().database);
+// Same result
+console.log(JSON.stringify(config, null, 2));
+
+// Which files were loaded?
+console.log(config.files());
 
 // Type-safe with generics
-interface AppConfig {
-  port: number;
-  database: { host: string };
-}
-const typedConfig: AppConfig = config.toObject();`}
+const typed: AppConfig = typedConfig.toObject();`}
           language="typescript"
           filename="toObject-examples.ts"
         />
 
-        {/* reload */}
         <h3 id="reload">reload()</h3>
         <p>
-          Reloads configuration from all sources. Returns a Promise that resolves
-          when loading is complete. Emits 'reload' event.
+          Reload all sources and run the load hooks again. If loading fails, the current configuration is kept and the
+          error is thrown.
         </p>
 
         <CodeBlockIDE
@@ -256,28 +277,29 @@ await config.reload();
 console.log('Configuration reloaded');
 
 // Reload on signal
-process.on('SIGHUP', async () => {
-  await config.reload();
-  console.log('Config reloaded via SIGHUP');
+process.on('SIGHUP', () => {
+  config.reload().then(
+    () => console.log('Config reloaded via SIGHUP'),
+    (error: Error) => console.error('Reload failed, keeping old config:', error.message)
+  );
 });`}
           language="typescript"
           filename="reload-examples.ts"
         />
 
-        {/* watch/unwatch */}
         <h3 id="watch">watch() / unwatch()</h3>
         <p>
-          Starts or stops watching configuration files for changes. When a change is detected,
-          the configuration is automatically reloaded and events are emitted.
+          Start or stop watching the loaded files. On a change the configuration is reloaded; a failed reload keeps the
+          previous configuration and emits an <code>error</code> event.
         </p>
 
         <CodeBlockIDE
           code={`// Start watching
 config.watch();
 
-// Listen for changes
+// Listen for changes (one event per changed path)
 config.on('change', (event) => {
-  console.log(\`Config changed: \${event.path} = \${event.value}\`);
+  console.log(\`Config changed: \${event.path} = \${String(event.newValue)}\`);
 });
 
 config.on('reload', () => {
@@ -290,27 +312,30 @@ config.unwatch();`}
           filename="watch-examples.ts"
         />
 
-        {/* Events */}
         <h3 id="events">on(event, callback) / off(event, callback)</h3>
         <p>
-          Subscribe to configuration events. Available events: 'change', 'reload', 'error'.
+          Subscribe to configuration events: <code>change</code> (<code>{'{ path, oldValue, newValue, file, timestamp }'}</code>),{' '}
+          <code>reload</code> (<code>{'{ oldData, newData }'}</code>), <code>error</code> (<code>Error</code>),{' '}
+          <code>watch:start</code> and <code>watch:stop</code>.
         </p>
 
         <CodeBlockIDE
-          code={`// Subscribe to changes
-const handleChange = (event) => {
-  console.log(\`\${event.path} changed from \${event.oldValue} to \${event.value}\`);
+          code={`import type { ConfigChangeEvent } from '@oxog/config';
+
+// Subscribe to changes
+const handleChange = (event: ConfigChangeEvent) => {
+  console.log(\`\${event.path} changed from \${String(event.oldValue)} to \${String(event.newValue)}\`);
 };
 config.on('change', handleChange);
 
 // Subscribe to reload
-config.on('reload', () => {
-  console.log('All configuration reloaded');
+config.on('reload', ({ oldData, newData }) => {
+  console.log('All configuration reloaded', oldData !== newData);
 });
 
 // Subscribe to errors
 config.on('error', (error) => {
-  console.error('Config error:', error);
+  console.error('Config error:', error.message);
 });
 
 // Unsubscribe
@@ -322,16 +347,16 @@ config.off('change', handleChange);`}
         {/* Merge Strategies */}
         <h2 id="merge-strategies">Merge Strategies</h2>
         <p>
-          Configure how configurations from multiple sources are combined.
+          Control how configuration from multiple sources is merged.
         </p>
 
         <CodeBlockIDE
           code={`interface MergeStrategyOptions {
-  // Default strategy for all values
-  default: 'replace' | 'merge';
+  // Strategy for objects (default: 'merge')
+  default?: 'replace' | 'merge';
 
-  // Strategy for arrays
-  arrays: 'replace' | 'append' | 'prepend' | 'unique';
+  // Strategy for arrays (default: 'replace')
+  arrays?: 'replace' | 'append' | 'prepend' | 'unique';
 
   // Path-specific strategies
   paths?: Record<string, 'replace' | 'merge' | 'append' | 'prepend' | 'unique'>;
@@ -342,20 +367,20 @@ config.off('change', handleChange);`}
 
         <h3>Strategy Examples</h3>
         <CodeBlockIDE
-          code={`// Replace strategy (default)
+          code={`// Replace (default for arrays)
 // Second value completely replaces first
-{ features: ['a'] } + { features: ['b'] } = { features: ['b'] }
+// { features: ['a'] } + { features: ['b'] } = { features: ['b'] }
 
-// Append strategy
+// Append
 // Arrays are concatenated
-{ features: ['a'] } + { features: ['b'] } = { features: ['a', 'b'] }
+// { features: ['a'] } + { features: ['b'] } = { features: ['a', 'b'] }
 
-// Unique strategy
+// Unique
 // Arrays are merged with duplicates removed
-{ features: ['a', 'b'] } + { features: ['b', 'c'] } = { features: ['a', 'b', 'c'] }
+// { features: ['a', 'b'] } + { features: ['b', 'c'] } = { features: ['a', 'b', 'c'] }
 
 // Usage
-const config = await loadConfig({
+const merged = await loadConfig({
   name: 'myapp',
   mergeStrategy: {
     default: 'merge',
@@ -370,10 +395,10 @@ const config = await loadConfig({
           filename="merge-examples.ts"
         />
 
-        {/* Plugins */}
+        {/* Plugin System */}
         <h2 id="plugins">Plugin System</h2>
         <p>
-          Extend @oxog/config with plugins. The plugin architecture follows a micro-kernel design.
+          Extend @oxog/config with plugins. See <a href="/docs/plugins">Plugins</a> for details and examples.
         </p>
 
         <h3>Plugin Interface</h3>
@@ -383,25 +408,28 @@ const config = await loadConfig({
   name: string;
 
   // Plugin version
-  version?: string;
+  version: string;
 
-  // Plugin priority (higher runs first)
-  priority?: number;
+  // Plugins to install first
+  dependencies?: string[];
 
-  // Called when plugin is registered
-  onRegister?: (config: Config) => void | Promise<void>;
+  // Called when the plugin is installed
+  install: (kernel: ConfigKernel) => void;
 
-  // Called after config is loaded
-  onLoad?: (data: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  // Load hooks, run in the order plugins are listed
+  onBeforeLoad?: (options: LoadOptions) => LoadOptions | Promise<LoadOptions>;
+  onAfterParse?: (data: unknown, format: string) => unknown | Promise<unknown>;
+  onAfterMerge?: (config: unknown) => unknown | Promise<unknown>;
 
-  // Called before config is saved
-  onSave?: (data: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  // Access hooks
+  onGet?: (path: string, value: unknown) => unknown;
+  onSet?: (path: string, value: unknown) => unknown;
 
-  // Called when a value changes
-  onChange?: (path: string, value: unknown, oldValue: unknown) => void;
+  // Called for each changed path after a watched file changed
+  onChange?: (event: ConfigChangeEvent) => void | Promise<void>;
 
-  // Called when plugin is unregistered
-  onUnregister?: () => void | Promise<void>;
+  onDestroy?: () => void | Promise<void>;
+  onError?: (error: Error) => void;
 }`}
           language="typescript"
           filename="ConfigPlugin.ts"
@@ -415,16 +443,17 @@ import { validationPlugin, encryptionPlugin } from '@oxog/config/plugins';
 const config = await loadConfig({
   name: 'myapp',
   plugins: [
+    encryptionPlugin({ key: process.env.CONFIG_ENCRYPTION_KEY }),
     validationPlugin({
       schema: {
         type: 'object',
         properties: {
-          port: { type: 'number', minimum: 1, maximum: 65535 },
+          port: { type: 'integer', minimum: 1, maximum: 65535 },
           database: {
             type: 'object',
             properties: {
               host: { type: 'string' },
-              port: { type: 'number' },
+              port: { type: 'integer' },
             },
             required: ['host', 'port'],
           },
@@ -432,29 +461,24 @@ const config = await loadConfig({
         required: ['port'],
       },
     }),
-    encryptionPlugin({
-      secretKey: process.env.CONFIG_SECRET,
-      paths: ['database.password', 'api.key'],
-    }),
   ],
 });
 
-// Register plugin at runtime
+// Register plugin at runtime (load hooks apply from the next reload())
 config.use(myCustomPlugin);
+await config.reload();
 
-// Unregister plugin
-config.unregister('my-custom-plugin');
-
-// List registered plugins
-const plugins = config.plugins;`}
+// List installed plugins by name
+const plugins: string[] = config.plugins(); // ['encryption', 'validation', 'my-custom-plugin']`}
           language="typescript"
           filename="plugin-examples.ts"
         />
 
         {/* Available Plugins */}
         <h2 id="available-plugins">Available Plugins</h2>
+        <p>All plugins are exported from <code>@oxog/config/plugins</code>. None are installed automatically.</p>
 
-        <h3>Core Plugins (Auto-loaded)</h3>
+        <h3>Core Plugins</h3>
         <div className="not-prose">
           <table className="w-full border-collapse border border-border">
             <thead>
@@ -464,22 +488,12 @@ const plugins = config.plugins;`}
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>json-parser</code></td>
-                <td className="border border-border px-4 py-2">JSON file format support</td>
-              </tr>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>env-parser</code></td>
-                <td className="border border-border px-4 py-2">ENV file and environment variable support</td>
-              </tr>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>merge</code></td>
-                <td className="border border-border px-4 py-2">Configuration merging with strategies</td>
-              </tr>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>defaults</code></td>
-                <td className="border border-border px-4 py-2">Default value application</td>
-              </tr>
+              {corePlugins.map(([name, description]) => (
+                <tr key={name}>
+                  <td className={cell}><code>{name}</code></td>
+                  <td className={cell}>{description}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -494,38 +508,12 @@ const plugins = config.plugins;`}
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>yaml-parser</code></td>
-                <td className="border border-border px-4 py-2">YAML file format support</td>
-              </tr>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>toml-parser</code></td>
-                <td className="border border-border px-4 py-2">TOML file format support</td>
-              </tr>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>ini-parser</code></td>
-                <td className="border border-border px-4 py-2">INI file format support</td>
-              </tr>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>validation</code></td>
-                <td className="border border-border px-4 py-2">JSON Schema validation</td>
-              </tr>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>encryption</code></td>
-                <td className="border border-border px-4 py-2">AES-256-GCM encrypted secrets</td>
-              </tr>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>watch</code></td>
-                <td className="border border-border px-4 py-2">File watching with debouncing</td>
-              </tr>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>cache</code></td>
-                <td className="border border-border px-4 py-2">In-memory configuration caching</td>
-              </tr>
-              <tr>
-                <td className="border border-border px-4 py-2"><code>interpolation</code></td>
-                <td className="border border-border px-4 py-2">Variable interpolation ($&#123;var&#125; syntax)</td>
-              </tr>
+              {optionalPlugins.map(([name, description]) => (
+                <tr key={name}>
+                  <td className={cell}><code>{name}</code></td>
+                  <td className={cell}>{description}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -533,25 +521,38 @@ const plugins = config.plugins;`}
         {/* Error Handling */}
         <h2 id="error-handling" className="mt-12">Error Handling</h2>
         <p>
-          @oxog/config throws typed errors for different failure scenarios.
+          @oxog/config throws typed errors for different failure scenarios. All of them extend{' '}
+          <code>ConfigError</code> and carry a <code>code</code>: <code>ConfigNotFoundError</code>,{' '}
+          <code>ParseError</code> (<code>file</code>, <code>line</code>, <code>column</code>),{' '}
+          <code>ValidationError</code> (<code>errors</code>), <code>RequiredFieldError</code>,{' '}
+          <code>EncryptionError</code> and <code>PluginError</code>.
         </p>
 
         <CodeBlockIDE
-          code={`import { loadConfig, ConfigError, ValidationError, ParseError } from '@oxog/config';
+          code={`import {
+  loadConfig,
+  ConfigError,
+  ConfigNotFoundError,
+  ValidationError,
+  ParseError,
+  RequiredFieldError,
+} from '@oxog/config';
 
 try {
   const config = await loadConfig({
     name: 'myapp',
-    paths: ['./config.yaml'],
     required: ['database.host'],
   });
+  console.log(config.get('database.host'));
 } catch (error) {
   if (error instanceof ValidationError) {
     console.error('Validation failed:', error.errors);
   } else if (error instanceof ParseError) {
-    console.error('Parse error in', error.file, ':', error.message);
+    console.error(\`Parse error in \${error.file}:\${error.line}:\`, error.message);
+  } else if (error instanceof ConfigNotFoundError || error instanceof RequiredFieldError) {
+    console.error(error.message);
   } else if (error instanceof ConfigError) {
-    console.error('Config error:', error.message);
+    console.error(\`Config error [\${error.code}]:\`, error.message);
   } else {
     throw error;
   }
@@ -560,14 +561,17 @@ try {
           filename="error-handling.ts"
         />
 
-        {/* TypeScript */}
+        {/* TypeScript Support */}
         <h2 id="typescript">TypeScript Support</h2>
         <p>
-          Full TypeScript support with generic types for type-safe configuration access.
+          Pass your configuration interface to <code>loadConfig</code>. Known dot paths are checked and their value types
+          are inferred (<code>ConfigPath</code> / <code>ConfigPathValue</code>).
         </p>
 
         <CodeBlockIDE
-          code={`// Define your config interface
+          code={`import { loadConfig } from '@oxog/config';
+
+// Define your config interface
 interface DatabaseConfig {
   host: string;
   port: number;
@@ -592,19 +596,16 @@ interface AppConfig {
 }
 
 // Load with type parameter
-const config = await loadConfig<AppConfig>({
-  name: 'myapp',
-  paths: ['./config.yaml'],
-});
+const config = await loadConfig<AppConfig>({ name: 'myapp' });
 
 // Type-safe access
 const port: number = config.get('server.port');
 const dbHost: string = config.get('database.host');
 const features: string[] = config.get('features');
+const user = config.get('database.credentials.username'); // string | undefined
 
-// TypeScript will catch errors
-// config.get('nonexistent'); // Error: Property doesn't exist
-// config.get('server.port') + 'string'; // Works but type is number`}
+// Unknown paths are not type-checked: they return unknown
+const other = config.get('nonexistent'); // unknown`}
           language="typescript"
           filename="typescript-support.ts"
         />

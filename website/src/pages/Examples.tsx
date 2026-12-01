@@ -16,7 +16,7 @@ export function Examples() {
         <p>Complete example of configuring an Express.js server with database and middleware settings:</p>
 
         <CodeBlockIDE
-          code={`# config.yaml
+          code={`# myapp.config.yaml
 server:
   port: 3000
   host: localhost
@@ -36,7 +36,7 @@ logging:
   level: info
   format: json`}
           language="yaml"
-          filename="config.yaml"
+          filename="myapp.config.yaml"
         />
 
         <CodeBlockIDE
@@ -63,11 +63,8 @@ interface ServerConfig {
 }
 
 async function bootstrap() {
-  const config = await loadConfig<ServerConfig>({
-    name: 'myapp',
-    paths: ['./config.yaml'],
-    env: process.env.NODE_ENV || 'development',
-  });
+  // Loads myapp.config.yaml, myapp.config.<env>.yaml and MYAPP_* variables
+  const config = await loadConfig<ServerConfig>({ name: 'myapp' });
 
   const app = express();
 
@@ -86,7 +83,10 @@ async function bootstrap() {
   });
 }
 
-bootstrap();`}
+bootstrap().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});`}
           language="typescript"
           filename="server.ts"
         />
@@ -94,15 +94,15 @@ bootstrap();`}
         {/* Environment-Based Configuration */}
         <h2>Environment-Based Configuration</h2>
         <p>
-          Automatically merge environment-specific settings. The loader will merge
-          <code>config.yaml</code> with <code>config.production.yaml</code> when
-          <code>NODE_ENV=production</code>.
+          Environment-specific settings are merged automatically. The loader merges{' '}
+          <code>myapp.config.yaml</code> with <code>myapp.config.production.yaml</code> when{' '}
+          <code>NODE_ENV=production</code> (or <code>env: 'production'</code>).
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <CodeBlockIDE
-              code={`# config.yaml (base)
+              code={`# myapp.config.yaml (base)
 port: 3000
 debug: true
 
@@ -113,12 +113,12 @@ database:
 logging:
   level: debug`}
               language="yaml"
-              filename="config.yaml"
+              filename="myapp.config.yaml"
             />
           </div>
           <div>
             <CodeBlockIDE
-              code={`# config.production.yaml
+              code={`# myapp.config.production.yaml
 port: 8080
 debug: false
 
@@ -129,16 +129,17 @@ database:
 logging:
   level: error`}
               language="yaml"
-              filename="config.production.yaml"
+              filename="myapp.config.production.yaml"
             />
           </div>
         </div>
 
         <CodeBlockIDE
-          code={`const config = await loadConfig({
+          code={`import { loadConfig } from '@oxog/config';
+
+const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config.yaml'],
-  env: process.env.NODE_ENV || 'development',
+  env: process.env.NODE_ENV ?? 'development',
   environments: ['development', 'staging', 'production'],
 });
 
@@ -159,18 +160,17 @@ console.log(config.get('database.host'));`}
 
 const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config.yaml'],
   watch: true,
   watchOptions: {
     debounce: 100, // Wait 100ms before reloading
   },
 });
 
-// Listen for configuration changes
+// One event per changed path
 config.on('change', (event) => {
   console.log(\`Config changed: \${event.path}\`);
   console.log(\`  Old value: \${JSON.stringify(event.oldValue)}\`);
-  console.log(\`  New value: \${JSON.stringify(event.value)}\`);
+  console.log(\`  New value: \${JSON.stringify(event.newValue)}\`);
 });
 
 config.on('reload', () => {
@@ -179,8 +179,9 @@ config.on('reload', () => {
   restartDatabaseConnection(config.get('database'));
 });
 
+// A broken edit keeps the previous configuration
 config.on('error', (error) => {
-  console.error('Config error:', error);
+  console.error('Reload failed:', error.message);
 });
 
 // Stop watching when done
@@ -197,40 +198,38 @@ process.on('SIGTERM', () => {
         <p>Store sensitive values securely with AES-256-GCM encryption:</p>
 
         <CodeBlockIDE
-          code={`import { loadConfig } from '@oxog/config';
-import { encryptionPlugin, encrypt } from '@oxog/config/plugins';
+          code={`import { encrypt } from '@oxog/config';
 
 // First, encrypt your secrets (run once)
-const secretKey = process.env.CONFIG_SECRET_KEY;
-const encrypted = encrypt('my-api-secret-key', secretKey);
-console.log(encrypted); // Save this to your config file
+const key = process.env.CONFIG_ENCRYPTION_KEY!;
+const encrypted = encrypt('my-api-secret-key', key);
+console.log(encrypted); // 'ENC:...' -> save this to your config file
 
-// config.yaml with encrypted values
+// myapp.config.yaml with encrypted values
 // database:
-//   password: "enc:v1:abc123..."  # encrypted value
+//   password: "ENC:..."  # encrypted value
 // api:
-//   key: "enc:v1:xyz789..."       # encrypted value`}
+//   key: "ENC:..."       # encrypted value`}
           language="typescript"
           filename="encrypt-secrets.ts"
         />
 
         <CodeBlockIDE
-          code={`// Load config with automatic decryption
+          code={`import { loadConfig } from '@oxog/config';
+import { encryptionPlugin } from '@oxog/config/plugins';
+
+// Load config with automatic decryption of every ENC: value
 const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config.yaml'],
   plugins: [
-    encryptionPlugin({
-      secretKey: process.env.CONFIG_SECRET_KEY,
-      // Specify which paths contain encrypted values
-      paths: ['database.password', 'api.key'],
-    }),
+    // key defaults to process.env.CONFIG_ENCRYPTION_KEY
+    encryptionPlugin({ key: process.env.CONFIG_ENCRYPTION_KEY }),
   ],
 });
 
-// Values are automatically decrypted
-const dbPassword = config.get('database.password'); // Decrypted!
-const apiKey = config.get('api.key'); // Decrypted!`}
+// Values are automatically decrypted (a wrong key throws EncryptionError)
+const dbPassword = config.get('database.password');
+const apiKey = config.get('api.key');`}
           language="typescript"
           filename="decrypt-config.ts"
         />
@@ -240,7 +239,7 @@ const apiKey = config.get('api.key'); // Decrypted!`}
         <p>Reference other config values and environment variables:</p>
 
         <CodeBlockIDE
-          code={`# config.yaml
+          code={`# myapp.config.yaml
 app:
   name: myapp
   version: 1.0.0
@@ -251,11 +250,11 @@ paths:
   cache: \${paths.data}/cache
 
 database:
-  host: \${DATABASE_HOST:-localhost}
-  port: \${DATABASE_PORT:-5432}
+  host: \${env:DATABASE_HOST:-localhost}
+  port: \${env:DATABASE_PORT:-5432}
   url: postgresql://\${database.host}:\${database.port}/\${app.name}`}
           language="yaml"
-          filename="config.yaml"
+          filename="myapp.config.yaml"
         />
 
         <CodeBlockIDE
@@ -264,13 +263,12 @@ import { interpolationPlugin } from '@oxog/config/plugins';
 
 const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config.yaml'],
   plugins: [interpolationPlugin()],
 });
 
 // Variables are resolved
-console.log(config.get('paths.data'));  // /var/data/myapp
-console.log(config.get('paths.cache')); // /var/data/myapp/cache
+console.log(config.get('paths.data'));   // /var/data/myapp
+console.log(config.get('paths.cache'));  // /var/data/myapp/cache
 console.log(config.get('database.url')); // postgresql://localhost:5432/myapp`}
           language="typescript"
           filename="interpolation.ts"
@@ -281,14 +279,14 @@ console.log(config.get('database.url')); // postgresql://localhost:5432/myapp`}
         <p>Validate configuration with JSON Schema and get detailed error messages:</p>
 
         <CodeBlockIDE
-          code={`import { loadConfig } from '@oxog/config';
-import { validationPlugin, ValidationError } from '@oxog/config/plugins';
+          code={`import { loadConfig, ValidationError } from '@oxog/config';
+import { validationPlugin, type ValidationSchema } from '@oxog/config/plugins';
 
-const schema = {
+const schema: ValidationSchema = {
   type: 'object',
   properties: {
     port: {
-      type: 'number',
+      type: 'integer',
       minimum: 1,
       maximum: 65535,
       description: 'Server port number',
@@ -297,7 +295,7 @@ const schema = {
       type: 'object',
       properties: {
         host: { type: 'string', minLength: 1 },
-        port: { type: 'number' },
+        port: { type: 'integer' },
         name: { type: 'string', pattern: '^[a-z_]+$' },
       },
       required: ['host', 'port', 'name'],
@@ -314,14 +312,14 @@ const schema = {
 try {
   const config = await loadConfig({
     name: 'myapp',
-    paths: ['./config.yaml'],
     plugins: [validationPlugin({ schema })],
   });
+  console.log('Config is valid:', config.get('port'));
 } catch (error) {
   if (error instanceof ValidationError) {
     console.error('Config validation failed:');
-    error.errors.forEach(err => {
-      console.error(\`  - \${err.path}: \${err.message}\`);
+    error.errors.forEach((issue) => {
+      console.error(\`  - \${issue.path}: \${issue.message}\`);
     });
     process.exit(1);
   }
@@ -336,14 +334,17 @@ try {
         <p>Merge configuration from multiple files with different priorities:</p>
 
         <CodeBlockIDE
-          code={`const config = await loadConfig({
+          code={`import { loadConfig } from '@oxog/config';
+
+const config = await loadConfig({
   name: 'myapp',
+  // Loaded after myapp.config.* (and its env/local variants); must exist
   paths: [
     './config/default.yaml',     // Base configuration
-    './config/local.yaml',       // Local overrides (gitignored)
-    './config/secrets.yaml',     // Secrets file
+    './config/overrides.yaml',   // Team overrides
+    './config/secrets.yaml',     // Secrets file (gitignored)
   ],
-  // Environment variables take highest priority
+  // Environment variables take highest priority (this is the default prefix)
   envPrefix: 'MYAPP_',
   // Merge strategies
   mergeStrategy: {
@@ -357,10 +358,11 @@ try {
 });
 
 // Resolution order (highest to lowest):
-// 1. Environment variables (MYAPP_PORT, MYAPP_DATABASE_HOST, etc.)
+// 1. Environment variables (MYAPP_PORT, MYAPP_DATABASE__HOST, etc.)
 // 2. secrets.yaml
-// 3. local.yaml
-// 4. default.yaml`}
+// 3. overrides.yaml
+// 4. default.yaml
+// 5. myapp.config.local.*, myapp.config.<env>.*, myapp.config.* (if present)`}
           language="typescript"
           filename="multi-source.ts"
         />
@@ -370,54 +372,58 @@ try {
         <p>Extend functionality with your own plugins:</p>
 
         <CodeBlockIDE
-          code={`import { ConfigPlugin, Config } from '@oxog/config';
+          code={`import { loadConfig } from '@oxog/config';
+import type { ConfigPlugin } from '@oxog/config';
 
-// Plugin that logs all config access
+// Plugin that logs loading and changes
 const loggingPlugin: ConfigPlugin = {
   name: 'logging-plugin',
   version: '1.0.0',
-  priority: 100, // Higher priority runs first
 
-  onRegister(config: Config) {
-    console.log('Logging plugin registered');
+  install() {
+    console.log('Logging plugin installed');
   },
 
-  onLoad(data) {
-    console.log('Config loaded:', Object.keys(data));
-    return data; // Must return the data
+  onAfterMerge(data) {
+    console.log('Config loaded:', Object.keys(data as object));
+    // Returning nothing keeps the data unchanged
   },
 
-  onChange(path, value, oldValue) {
-    console.log(\`Config changed: \${path}\`);
-    console.log(\`  From: \${JSON.stringify(oldValue)}\`);
-    console.log(\`  To: \${JSON.stringify(value)}\`);
-  },
-
-  onUnregister() {
-    console.log('Logging plugin unregistered');
+  onChange(event) {
+    console.log(\`Config changed: \${event.path}\`);
+    console.log(\`  From: \${JSON.stringify(event.oldValue)}\`);
+    console.log(\`  To: \${JSON.stringify(event.newValue)}\`);
   },
 };
+
+interface Database {
+  host?: string;
+  port?: number;
+  name?: string;
+}
 
 // Plugin that adds computed values
 const computedPlugin: ConfigPlugin = {
   name: 'computed-plugin',
+  version: '1.0.0',
+  install() {},
 
-  onLoad(data) {
+  onAfterMerge(data) {
+    const config = data as { database?: Database };
     return {
-      ...data,
+      ...config,
       computed: {
-        dbUrl: \`postgresql://\${data.database?.host}:\${data.database?.port}/\${data.database?.name}\`,
-        isProduction: data.env === 'production',
+        dbUrl: \`postgresql://\${config.database?.host}:\${config.database?.port}/\${config.database?.name}\`,
+        isProduction: process.env.NODE_ENV === 'production',
         startedAt: new Date().toISOString(),
       },
     };
   },
 };
 
-// Use the plugins
+// Use the plugins (hooks run in this order)
 const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config.yaml'],
   plugins: [loggingPlugin, computedPlugin],
 });
 
@@ -443,7 +449,7 @@ console.log(config.get('computed.isProduction'));`}
   "features": ["auth", "logging", "caching"]
 }`}
           language="json"
-          filename="config.json"
+          filename="myapp.config.json"
         />
 
         <h3>YAML</h3>
@@ -461,22 +467,21 @@ features:
   - logging
   - caching`}
           language="yaml"
-          filename="config.yaml"
+          filename="myapp.config.yaml"
         />
 
         <h3>TOML</h3>
         <CodeBlockIDE
           code={`# Application configuration
 port = 3000
+features = ["auth", "logging", "caching"]
 
 [database]
 host = "localhost"
 port = 5432
-name = "myapp_db"
-
-features = ["auth", "logging", "caching"]`}
+name = "myapp_db"`}
           language="toml"
-          filename="config.toml"
+          filename="myapp.config.toml"
         />
 
         <h3>INI</h3>
@@ -488,16 +493,18 @@ host = localhost
 port = 5432
 name = myapp_db`}
           language="ini"
-          filename="config.ini"
+          filename="myapp.config.ini"
         />
 
         <h3>ENV</h3>
         <CodeBlockIDE
-          code={`PORT=3000
-DATABASE_HOST=localhost
-DATABASE_PORT=5432
-DATABASE_NAME=myapp_db
-FEATURES=auth,logging,caching`}
+          code={`# Read as environment variables: only MYAPP_* entries are applied,
+# with __ separating nested keys (process.env wins over .env)
+MYAPP_PORT=3000
+MYAPP_DATABASE__HOST=localhost
+MYAPP_DATABASE__PORT=5432
+MYAPP_DATABASE__NAME=myapp_db
+MYAPP_FEATURES=auth,logging,caching`}
           language="bash"
           filename=".env"
         />

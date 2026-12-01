@@ -134,7 +134,10 @@ export function Playground() {
       <h1 className="text-5xl font-bold mb-6">Playground</h1>
 
       <p className="text-xl text-muted-foreground mb-8">
-        Test @oxog/config parsers interactively. Enter your configuration and see the parsed output.
+        See how configuration text maps to the object you read with <code>config.get()</code>. This page runs
+        simplified demo parsers in your browser that handle the sample syntax shown here; they are not the
+        @oxog/config parsers, which run in Node.js and support much more (anchors, block scalars, arrays of
+        tables, dates, quoting, ...).
       </p>
 
       {/* Format Selector */}
@@ -237,16 +240,18 @@ export function Playground() {
       <div className="mt-12">
         <h2 className="text-2xl font-bold mb-4">Using the Parsed Config</h2>
         <p className="text-muted-foreground mb-4">
-          After parsing, you can access values using dot notation:
+          With the real library, you load files and access values using dot notation:
         </p>
 
         <CodeBlockIDE
-          code={`import { loadConfig } from '@oxog/config';
+          code={`import { loadConfig, yamlParser } from '@oxog/config';
 
-const config = await loadConfig({
-  name: 'myapp',
-  paths: ['./config.${format}'],
-});
+// Parse text with the real parser (Node.js)
+const data = yamlParser.parse('port: 3000', 'inline.yaml'); // { port: 3000 }
+
+// Or save the YAML/JSON/TOML input as myapp.config.yaml / .json / .toml and load it
+// (.env content is read as environment variables: only MYAPP_* entries apply)
+const config = await loadConfig({ name: 'myapp' });
 
 // Access values
 const port = config.get('port');

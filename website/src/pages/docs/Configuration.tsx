@@ -1,5 +1,7 @@
 import { CodeBlockIDE } from '../../components/code/CodeBlockIDE';
 
+const cell = 'border border-border px-4 py-2';
+
 export function Configuration() {
   return (
     <div className="py-12 max-w-4xl">
@@ -22,19 +24,20 @@ export function Configuration() {
           code={`import { loadConfig } from '@oxog/config';
 
 const config = await loadConfig({
-  // Required options
+  // Required: file names (myapp.config.*) and env prefix (MYAPP_)
   name: 'myapp',
 
   // File loading
-  paths: ['./config.yaml', './config/*.json'],
   cwd: process.cwd(),
+  paths: ['./config/secrets.json'],
 
   // Environment
-  env: process.env.NODE_ENV || 'development',
+  env: process.env.NODE_ENV ?? 'development',
   environments: ['development', 'staging', 'production'],
   envPrefix: 'MYAPP_',
+  envSeparator: '__',
 
-  // Defaults and validation
+  // Defaults and required paths
   defaults: { port: 3000 },
   required: ['database.host', 'database.port'],
 
@@ -58,51 +61,65 @@ const config = await loadConfig({
         {/* name */}
         <h3 id="name">name (required)</h3>
         <p>
-          Unique identifier for this configuration instance. Used for caching, logging, and
-          to distinguish between multiple config instances.
+          The application name. It decides which files are discovered in <code>cwd</code>{' '}
+          (<code>&lt;name&gt;.config.*</code>) and the default environment variable prefix
+          (upper-cased name + <code>_</code>, so <code>my-app</code> → <code>MY_APP_</code>).
         </p>
 
         <CodeBlockIDE
-          code={`// Single config
+          code={`import { loadConfig } from '@oxog/config';
+
+// Reads myapp.config.yaml (or .yml/.json/.toml/.ini/.ts/.mts), MYAPP_* variables
 const config = await loadConfig({ name: 'myapp' });
 
-// Multiple configs
-const appConfig = await loadConfig({ name: 'app' });
-const dbConfig = await loadConfig({ name: 'database' });`}
+// Two independent configurations
+const appConfig = await loadConfig({ name: 'app' });       // app.config.*, APP_*
+const dbConfig = await loadConfig({ name: 'database' });   // database.config.*, DATABASE_*`}
           language="typescript"
           filename="name-option.ts"
         />
 
+        {/* discovered files */}
+        <h3 id="files">Discovered files</h3>
+        <p>
+          For <code>name: 'myapp'</code> and environment <code>production</code>, these files are loaded from{' '}
+          <code>cwd</code> when they exist, in this order:
+        </p>
+        <CodeBlockIDE
+          code={`myapp.config.yaml              # base (.yaml, .yml, .json, .toml, .ini, .ts, .mts)
+myapp.config.production.yaml   # environment-specific overrides
+myapp.config.local.yaml        # local overrides (keep out of version control)
+.env, .env.myapp               # read as environment variables (only MYAPP_* entries apply)`}
+          language="text"
+          filename="discovery.txt"
+          showLineNumbers={false}
+        />
+        <p>
+          Loading throws <code>ConfigNotFoundError</code> when no files are found and no <code>defaults</code> were given.
+        </p>
+
         {/* paths */}
         <h3 id="paths">paths</h3>
         <p>
-          Array of file paths or glob patterns to load configuration from.
-          Files are loaded in order, with later files overriding earlier ones.
+          Extra files to load after the discovered ones, in order; later files override earlier ones.
+          Paths are resolved against <code>cwd</code>. Every listed file <strong>must exist</strong>
+          (<code>ConfigNotFoundError</code> otherwise); glob patterns are not expanded. Besides the config
+          formats, <code>.js</code>, <code>.mjs</code> and <code>.cjs</code> modules can be listed.
         </p>
 
         <CodeBlockIDE
-          code={`// Single file
-paths: ['./config.yaml']
+          code={`import { loadConfig } from '@oxog/config';
 
-// Multiple files (loaded in order)
-paths: [
-  './config/base.yaml',
-  './config/local.yaml',    // Overrides base
-  './config/secrets.yaml',  // Overrides local
-]
+const config = await loadConfig({
+  name: 'myapp',
+  paths: [
+    './config/base.yaml',
+    './config/overrides.json',  // overrides base.yaml
+    './config/secrets.toml',    // overrides both
+  ],
+});
 
-// Glob patterns
-paths: [
-  './config/*.yaml',        // All YAML files in config/
-  './config/**/*.json',     // All JSON files recursively
-]
-
-// Mixed formats
-paths: [
-  './config.yaml',
-  './overrides.json',
-  './.env',
-]`}
+console.log(config.files()); // every loaded file, in merge order`}
           language="typescript"
           filename="paths-option.ts"
         />
@@ -110,22 +127,25 @@ paths: [
         {/* cwd */}
         <h3 id="cwd">cwd</h3>
         <p>
-          Base directory for resolving relative paths. Defaults to <code>process.cwd()</code>.
+          Directory searched for <code>&lt;name&gt;.config.*</code> and <code>.env</code> files and used to
+          resolve relative <code>paths</code>. Defaults to <code>process.cwd()</code>.
         </p>
 
         <CodeBlockIDE
-          code={`// Resolve paths relative to a specific directory
+          code={`import { loadConfig } from '@oxog/config';
+import { fileURLToPath } from 'node:url';
+
+// Reads /etc/myapp/myapp.config.yaml and /etc/myapp/extra.yaml
 const config = await loadConfig({
   name: 'myapp',
-  cwd: '/etc/myapp',  // Absolute path
-  paths: ['./config.yaml'],  // Resolves to /etc/myapp/config.yaml
+  cwd: '/etc/myapp',
+  paths: ['./extra.yaml'],
 });
 
-// Useful for monorepos
-const config = await loadConfig({
+// Relative to the current module
+const serviceConfig = await loadConfig({
   name: 'service',
-  cwd: path.join(__dirname, '../config'),
-  paths: ['./service.yaml'],
+  cwd: fileURLToPath(new URL('../config', import.meta.url)),
 });`}
           language="typescript"
           filename="cwd-option.ts"
@@ -134,27 +154,22 @@ const config = await loadConfig({
         {/* env */}
         <h3 id="env">env</h3>
         <p>
-          Current environment name. Used to load environment-specific configuration files
-          that override the base configuration.
+          Current environment name, used to discover <code>&lt;name&gt;.config.&lt;env&gt;.*</code>.
+          Defaults to <code>NODE_ENV</code>, else <code>development</code>.
         </p>
 
         <CodeBlockIDE
-          code={`// Set environment
+          code={`import { loadConfig } from '@oxog/config';
+
 const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config.yaml'],
-  env: process.env.NODE_ENV || 'development',
+  env: 'staging',
 });
 
 // What happens:
-// 1. Load ./config.yaml (base config)
-// 2. Load ./config.development.yaml (if exists, merges with base)
-
-// File naming convention:
-// config.yaml              -> base config
-// config.development.yaml  -> development overrides
-// config.staging.yaml      -> staging overrides
-// config.production.yaml   -> production overrides`}
+// 1. Load myapp.config.yaml (base config)
+// 2. Load myapp.config.staging.yaml (if it exists, merged over the base)
+// Files listed in paths have no environment variants.`}
           language="typescript"
           filename="env-option.ts"
         />
@@ -162,53 +177,51 @@ const config = await loadConfig({
         {/* environments */}
         <h3 id="environments">environments</h3>
         <p>
-          List of valid environment names. If specified, an error is thrown when
-          an invalid environment is used.
+          List of valid environment names. If specified, any other environment throws a{' '}
+          <code>ConfigError</code> with code <code>INVALID_ENVIRONMENT</code>.
         </p>
 
         <CodeBlockIDE
-          code={`const config = await loadConfig({
+          code={`import { loadConfig } from '@oxog/config';
+
+const config = await loadConfig({
   name: 'myapp',
   env: 'production',
   environments: ['development', 'staging', 'production'],
   // 'production' is valid, proceeds normally
 });
 
-// If env: 'test' was used:
-// Error: Invalid environment 'test'. Valid: development, staging, production`}
+// With env: 'test':
+// ConfigError [INVALID_ENVIRONMENT]: Unknown environment 'test'.
+//   Expected one of: development, staging, production`}
           language="typescript"
           filename="environments-option.ts"
         />
 
         {/* envPrefix */}
-        <h3 id="envprefix">envPrefix</h3>
+        <h3 id="envprefix">envPrefix / envSeparator</h3>
         <p>
-          Prefix for environment variables to include in configuration.
-          Environment variables take highest priority and override file values.
+          Environment variables starting with the prefix override configuration values, after all files are merged.
+          The prefix defaults to the upper-cased <code>name</code> + <code>_</code>; pass <code>envPrefix: false</code>{' '}
+          to disable overrides. <code>envSeparator</code> (default <code>__</code>) separates nested keys.
+          Keys match case-insensitively, ignoring <code>_</code> and <code>-</code>.
         </p>
 
         <CodeBlockIDE
-          code={`const config = await loadConfig({
-  name: 'myapp',
-  paths: ['./config.yaml'],
-  envPrefix: 'MYAPP_',
+          code={`import { loadConfig } from '@oxog/config';
+
+const config = await loadConfig({
+  name: 'myapp', // envPrefix defaults to 'MYAPP_'
 });
 
 // Environment variables:
-// MYAPP_PORT=8080           -> config.get('port') = 8080
-// MYAPP_DATABASE_HOST=db    -> config.get('database.host') = 'db'
-// MYAPP_DATABASE_PORT=5433  -> config.get('database.port') = 5433
+// MYAPP_PORT=8080                     -> config.get('port') = 8080
+// MYAPP_DATABASE__HOST=db             -> config.get('database.host') = 'db'
+// MYAPP_DATABASE__MAX_CONNECTIONS=20  -> config.get('database.maxConnections') = 20
+// MYAPP_DATABASE_PORT=5433            -> config.get('database_port') (single _ does not nest)
 
-// Conversion rules:
-// - Prefix is stripped
-// - Underscores become nested paths
-// - Values are parsed (numbers, booleans, JSON)
-
-// Priority (highest first):
-// 1. Environment variables (MYAPP_*)
-// 2. Environment-specific file (config.production.yaml)
-// 3. Base config file (config.yaml)
-// 4. Default values`}
+// Disable environment overrides
+const fileOnly = await loadConfig({ name: 'myapp', envPrefix: false });`}
           language="typescript"
           filename="envprefix-option.ts"
         />
@@ -216,14 +229,15 @@ const config = await loadConfig({
         {/* defaults */}
         <h3 id="defaults">defaults</h3>
         <p>
-          Default values applied before loading files. These have the lowest priority
-          and are overridden by any file or environment variable.
+          Default values with the lowest priority, overridden by any file or environment variable.
+          With <code>defaults</code> set, loading also works when no config file exists.
         </p>
 
         <CodeBlockIDE
-          code={`const config = await loadConfig({
+          code={`import { loadConfig } from '@oxog/config';
+
+const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config.yaml'],
   defaults: {
     port: 3000,
     debug: false,
@@ -239,7 +253,7 @@ const config = await loadConfig({
   },
 });
 
-// If config.yaml only has:
+// If myapp.config.yaml only has:
 //   port: 8080
 //
 // Result:
@@ -255,31 +269,25 @@ const config = await loadConfig({
         {/* required */}
         <h3 id="required">required</h3>
         <p>
-          List of configuration paths that must exist. An error is thrown
-          if any required path is missing after all loading and merging.
+          Paths that must exist after loading, merging and plugin processing. The first missing path throws a{' '}
+          <code>RequiredFieldError</code>.
         </p>
 
         <CodeBlockIDE
-          code={`const config = await loadConfig({
+          code={`import { loadConfig } from '@oxog/config';
+
+const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config.yaml'],
   required: [
     'database.host',
     'database.port',
-    'database.name',
     'api.key',
+    'features[0]', // array elements use [index] (features.0 also works)
   ],
 });
 
 // If 'api.key' is missing:
-// Error: Missing required configuration: api.key
-
-// Works with nested paths and arrays:
-required: [
-  'server.port',           // Nested path
-  'features.0',            // First array element
-  'database.credentials.password', // Deep nesting
-]`}
+// RequiredFieldError [REQUIRED_MISSING]: Required field missing: api.key`}
           language="typescript"
           filename="required-option.ts"
         />
@@ -291,42 +299,32 @@ required: [
         </p>
 
         <CodeBlockIDE
-          code={`const config = await loadConfig({
+          code={`import { loadConfig } from '@oxog/config';
+
+const config = await loadConfig({
   name: 'myapp',
-  paths: ['./base.yaml', './override.yaml'],
   mergeStrategy: {
-    // Default strategy for objects
-    default: 'merge',  // 'merge' | 'replace'
+    // Objects: 'merge' (default) or 'replace'
+    default: 'merge',
 
-    // Strategy for arrays
-    arrays: 'unique',  // 'replace' | 'append' | 'prepend' | 'unique'
+    // Arrays: 'replace' (default) | 'append' | 'prepend' | 'unique'
+    arrays: 'unique',
 
-    // Path-specific strategies (override default)
+    // Path-specific strategies (override the defaults above)
     paths: {
-      'server.plugins': 'append',    // Always append plugins
-      'database.hosts': 'replace',   // Replace hosts entirely
-      'features': 'unique',          // Merge and deduplicate
-      'overwrite': 'replace',        // Complete replacement
+      'server.plugins': 'append', // always append plugins
+      'database.hosts': 'replace', // replace hosts entirely
+      'server.tls': 'replace',     // objects at this path are replaced, not merged
     },
   },
 });
 
 // Strategy examples:
-
-// replace (default for arrays)
-['a', 'b'] + ['c'] = ['c']
-
-// append
-['a', 'b'] + ['c'] = ['a', 'b', 'c']
-
-// prepend
-['a', 'b'] + ['c'] = ['c', 'a', 'b']
-
-// unique
-['a', 'b'] + ['b', 'c'] = ['a', 'b', 'c']
-
-// merge (for objects)
-{ a: 1, b: 2 } + { b: 3, c: 4 } = { a: 1, b: 3, c: 4 }`}
+// replace (default for arrays): ['a', 'b'] + ['c']      = ['c']
+// append:                       ['a', 'b'] + ['c']      = ['a', 'b', 'c']
+// prepend:                      ['a', 'b'] + ['c']      = ['c', 'a', 'b']
+// unique:                       ['a', 'b'] + ['b', 'c'] = ['a', 'b', 'c']
+// merge (objects): { a: 1, b: 2 } + { b: 3, c: 4 } = { a: 1, b: 3, c: 4 }`}
           language="typescript"
           filename="mergestrategy-option.ts"
         />
@@ -334,23 +332,30 @@ required: [
         {/* watch */}
         <h3 id="watch">watch</h3>
         <p>
-          Enable file watching to automatically reload configuration when files change.
+          Watch every loaded file and reload when one changes. If a reload fails (for example a syntax error
+          in the edited file), the previous configuration is kept and an <code>error</code> event is emitted.
         </p>
 
         <CodeBlockIDE
-          code={`const config = await loadConfig({
+          code={`import { loadConfig } from '@oxog/config';
+
+const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config.yaml'],
   watch: true,
 });
 
-// Listen for changes
-config.on('reload', () => {
-  console.log('Config reloaded!');
+// Whole reload
+config.on('reload', ({ oldData, newData }) => {
+  console.log('Config reloaded', Object.keys(newData));
 });
 
+// One event per changed path
 config.on('change', (event) => {
-  console.log(\`\${event.path}: \${event.oldValue} -> \${event.value}\`);
+  console.log(\`\${event.path}: \${String(event.oldValue)} -> \${String(event.newValue)} (\${event.file})\`);
+});
+
+config.on('error', (error) => {
+  console.error('Reload failed; keeping the previous configuration:', error.message);
 });
 
 // Stop watching when done
@@ -366,30 +371,18 @@ config.unwatch();`}
         </p>
 
         <CodeBlockIDE
-          code={`const config = await loadConfig({
+          code={`import { loadConfig } from '@oxog/config';
+
+const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config/*.yaml'],
   watch: true,
   watchOptions: {
     // Debounce delay in milliseconds
     // Prevents multiple reloads during rapid changes
     debounce: 100,
 
-    // Watch for new file creation
-    watchCreation: true,
-
-    // Glob patterns to ignore
-    ignore: [
-      '**/*.bak',
-      '**/.git/**',
-      '**/node_modules/**',
-    ],
-
-    // Use polling instead of native events (slower but more compatible)
-    usePolling: false,
-
-    // Polling interval if usePolling is true
-    pollInterval: 1000,
+    // Keep the process alive while watching (fs.watch persistent flag)
+    persistent: false,
   },
 });`}
           language="typescript"
@@ -399,36 +392,38 @@ config.unwatch();`}
         {/* plugins */}
         <h3 id="plugins">plugins</h3>
         <p>
-          Array of plugins to extend functionality. Plugins are executed in priority order.
+          Plugins to install before the initial load. Their load hooks run in the order they are listed.
+          Plugins added later with <code>config.use()</code> only take part from the next <code>reload()</code>.
         </p>
 
         <CodeBlockIDE
-          code={`import { validationPlugin, encryptionPlugin } from '@oxog/config/plugins';
+          code={`import { loadConfig } from '@oxog/config';
+import type { ConfigPlugin } from '@oxog/config';
+import { interpolationPlugin, encryptionPlugin, validationPlugin } from '@oxog/config/plugins';
+
+const stampPlugin: ConfigPlugin = {
+  name: 'stamp',
+  version: '1.0.0',
+  install() {},
+  onAfterMerge: (config) => ({ ...(config as object), loadedAt: Date.now() }),
+};
 
 const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config.yaml'],
   plugins: [
-    // Validation plugin (validates on load)
-    validationPlugin({
-      schema: myJsonSchema,
-      strict: true,
-    }),
+    // Resolve \${path} and \${env:VAR} references
+    interpolationPlugin(),
 
-    // Encryption plugin (decrypts sensitive values)
-    encryptionPlugin({
-      secretKey: process.env.CONFIG_KEY,
-      paths: ['database.password'],
+    // Decrypt ENC: values (key defaults to CONFIG_ENCRYPTION_KEY)
+    encryptionPlugin({ key: process.env.CONFIG_ENCRYPTION_KEY }),
+
+    // Validate the result
+    validationPlugin({
+      schema: { type: 'object', required: ['port'], properties: { port: { type: 'integer' } } },
     }),
 
     // Custom plugin
-    {
-      name: 'my-plugin',
-      onLoad(data) {
-        console.log('Config loaded!');
-        return data;
-      },
-    },
+    stampPlugin,
   ],
 });`}
           language="typescript"
@@ -438,11 +433,11 @@ const config = await loadConfig({
         {/* Config File Formats */}
         <h2>Configuration File Formats</h2>
         <p>
-          @oxog/config automatically detects file format based on extension.
-          All formats are parsed with custom zero-dependency implementations.
+          @oxog/config detects the file format from the extension.
+          All formats are parsed with built-in, zero-dependency implementations.
         </p>
 
-        <div className="not-prose my-8">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse border border-border">
             <thead>
               <tr className="bg-muted">
@@ -453,29 +448,34 @@ const config = await loadConfig({
             </thead>
             <tbody>
               <tr>
-                <td className="border border-border px-4 py-2"><code>.json</code></td>
-                <td className="border border-border px-4 py-2">JSON</td>
-                <td className="border border-border px-4 py-2">Standard JSON with comments (JSONC)</td>
+                <td className={cell}><code>.json</code></td>
+                <td className={cell}>JSON</td>
+                <td className={cell}>Standard JSON (no comments)</td>
               </tr>
               <tr>
-                <td className="border border-border px-4 py-2"><code>.yaml</code>, <code>.yml</code></td>
-                <td className="border border-border px-4 py-2">YAML 1.2</td>
-                <td className="border border-border px-4 py-2">Anchors, aliases, multi-line strings</td>
+                <td className={cell}><code>.yaml</code>, <code>.yml</code></td>
+                <td className={cell}>YAML 1.2 core schema</td>
+                <td className={cell}>Anchors, aliases, block scalars, flow collections</td>
               </tr>
               <tr>
-                <td className="border border-border px-4 py-2"><code>.toml</code></td>
-                <td className="border border-border px-4 py-2">TOML 1.0</td>
-                <td className="border border-border px-4 py-2">Tables, arrays of tables, inline tables</td>
+                <td className={cell}><code>.toml</code></td>
+                <td className={cell}>TOML 1.0</td>
+                <td className={cell}>Tables, arrays of tables, inline tables, dates</td>
               </tr>
               <tr>
-                <td className="border border-border px-4 py-2"><code>.ini</code></td>
-                <td className="border border-border px-4 py-2">INI</td>
-                <td className="border border-border px-4 py-2">Sections, key-value pairs</td>
+                <td className={cell}><code>.ini</code></td>
+                <td className={cell}>INI</td>
+                <td className={cell}>Sections, key-value pairs</td>
               </tr>
               <tr>
-                <td className="border border-border px-4 py-2"><code>.env</code></td>
-                <td className="border border-border px-4 py-2">dotenv</td>
-                <td className="border border-border px-4 py-2">Quotes, multiline, variable expansion</td>
+                <td className={cell}><code>.env</code></td>
+                <td className={cell}>dotenv</td>
+                <td className={cell}>Read as environment variables: only prefixed entries are applied</td>
+              </tr>
+              <tr>
+                <td className={cell}><code>.ts</code>, <code>.mts</code>, <code>.js</code>, <code>.mjs</code>, <code>.cjs</code></td>
+                <td className={cell}>Modules</td>
+                <td className={cell}>Default export; TypeScript uses Node's type stripping (Node 22.18+, 24+)</td>
               </tr>
             </tbody>
           </table>
@@ -484,25 +484,24 @@ const config = await loadConfig({
         {/* Environment Variable Parsing */}
         <h2>Environment Variable Parsing</h2>
         <p>
-          When using <code>envPrefix</code>, environment variables are automatically
-          parsed into appropriate types.
+          Values are coerced to the type of the value they replace. An impossible conversion throws a{' '}
+          <code>ConfigError</code> with code <code>ENV_COERCION</code>. New keys become booleans for{' '}
+          <code>true</code>/<code>false</code>, numbers for plain numbers, and strings otherwise.
         </p>
 
         <CodeBlockIDE
-          code={`# Environment variables
-MYAPP_PORT=3000              # -> number: 3000
-MYAPP_DEBUG=true             # -> boolean: true
-MYAPP_NAME=myapp             # -> string: 'myapp'
-MYAPP_HOSTS=["a","b"]        # -> array: ['a', 'b']
-MYAPP_CONFIG={"k":"v"}       # -> object: { k: 'v' }
-MYAPP_DATABASE_HOST=db       # -> nested: database.host = 'db'
-MYAPP_DATABASE_PORT=5432     # -> nested: database.port = 5432
+          code={`# Existing values (from files or defaults) decide the type
+MYAPP_PORT=3000                 # port: 3000 -> number 3000
+MYAPP_PORT=eighty               # throws ConfigError [ENV_COERCION]
+MYAPP_DEBUG=yes                 # debug: false -> boolean true (true/false/1/0/yes/no/on/off)
+MYAPP_HOSTS='["a","b"]'         # hosts: [...] -> array ['a', 'b'] (JSON)
+MYAPP_FEATURES=auth,cache       # features: [...] -> array ['auth', 'cache'] (comma-separated)
+MYAPP_DATABASE__HOST=db         # database.host -> 'db'
 
-# Access in code
-config.get('port');           // 3000 (number)
-config.get('debug');          // true (boolean)
-config.get('database.host');  // 'db' (string)
-config.get('hosts');          // ['a', 'b'] (array)`}
+# New keys
+MYAPP_VERBOSE=true              # verbose: true (boolean)
+MYAPP_RETRIES=3                 # retries: 3 (number)
+MYAPP_REGION=eu-west-1          # region: 'eu-west-1' (string)`}
           language="bash"
           filename="env-parsing.txt"
         />
@@ -515,29 +514,28 @@ config.get('hosts');          // ['a', 'b'] (array)`}
         </p>
 
         <CodeBlockIDE
-          code={`// Given this configuration:
+          code={`import { loadConfig } from '@oxog/config';
+
 const config = await loadConfig({
   name: 'myapp',
-  paths: ['./config.yaml'],
   env: 'production',
-  envPrefix: 'MYAPP_',
+  paths: ['./secrets.yaml'],
   defaults: { port: 3000 },
 });
 
 // Resolution order (lowest to highest priority):
 // 1. defaults                      { port: 3000 }
-// 2. config.yaml                   { port: 8080, db: 'localhost' }
-// 3. config.production.yaml        { db: 'prod.example.com' }
-// 4. environment variables         MYAPP_PORT=9000
+// 2. myapp.config.yaml             { port: 8080, db: 'localhost' }
+// 3. myapp.config.production.yaml  { db: 'prod.example.com' }
+// 4. myapp.config.local.yaml       (if present)
+// 5. ./secrets.yaml                (paths)
+// 6. environment variables         MYAPP_PORT=9000
 
 // Final result:
 // {
 //   port: 9000,            // from env var (highest priority)
 //   db: 'prod.example.com' // from production config
-// }
-
-// The merge happens in this order:
-// defaults -> base files -> env-specific files -> env vars`}
+// }`}
           language="typescript"
           filename="resolution-order.ts"
         />
