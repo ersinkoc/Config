@@ -95,7 +95,9 @@ myapp.config.local.yaml        # local overrides (keep out of version control)
           showLineNumbers={false}
         />
         <p>
-          Loading throws <code>ConfigNotFoundError</code> when no files are found and no <code>defaults</code> were given.
+          Loading throws <code>ConfigNotFoundError</code> when no configuration files are found and no{' '}
+          <code>defaults</code> were given. A <code>.env</code> file on its own does not count (it only supplies environment
+          variables); files listed in <code>paths</code> always do.
         </p>
 
         {/* paths */}

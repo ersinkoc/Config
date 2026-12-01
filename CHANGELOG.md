@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-01
+
+### Fixed
+- A `.env` file on its own counted as a configuration file: `loadConfig({ name: 'x' })` in a directory with only `.env` resolved to `{}` instead of throwing `ConfigNotFoundError` as documented. A discovered `.env` still supplies environment variables, but no longer counts as a found configuration; files listed in `paths` always count.
+- `createConfig(data, plugins)` did not run plugin hooks, so `interpolationPlugin()` left `${env:HOME}` literal and `validationPlugin()` accepted invalid data. The plugins' `onAfterMerge` hooks now run on creation, as in `loadConfig()`; an asynchronous hook throws a `PluginError` pointing to `loadConfig({ defaults })`.
+- The `onDestroy` plugin hook was declared but never called. `kernel.plugins.unregister()` now calls it, and the new `config.destroy()` stops watching, awaits every plugin's `onDestroy` (reverse install order) and removes plugins and event handlers.
+
+### Added
+- `config.destroy()` and `PluginManager#unregisterAsync()`.
+
 ## [2.0.0] - 2026-11-30
 
 Several failures that were previously silent now throw; see Breaking.

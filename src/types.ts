@@ -400,6 +400,12 @@ export interface Config<T = unknown> {
 
   /** List registered plugins */
   plugins(): string[];
+
+  /**
+   * Stop watching, call every installed plugin's `onDestroy` hook (in reverse
+   * install order, awaited) and remove the plugins and event handlers.
+   */
+  destroy(): Promise<void>;
 }
 
 //==============================================================================
@@ -580,8 +586,11 @@ export interface PluginManager {
   /** Register a plugin */
   register(plugin: ConfigPlugin): void;
 
-  /** Unregister a plugin */
+  /** Unregister a plugin; an installed plugin's `onDestroy` hook is called */
   unregister(name: string): void;
+
+  /** Unregister a plugin and wait for its `onDestroy` hook */
+  unregisterAsync(name: string): Promise<void>;
 
   /** Install a plugin */
   use(plugin: ConfigPlugin): void;

@@ -126,7 +126,8 @@ export async function loadConfig<T = unknown>(options: LoadOptions): Promise<Con
  *
  * @typeParam T - Configuration type
  * @param data - Initial configuration data (copied)
- * @param plugins - Plugins to install (their `onAfterMerge` hooks run on `reload()`)
+ * @param plugins - Plugins to install; their `onAfterMerge` hooks (interpolation, decryption,
+ *   validation) run now and on `reload()`, and must be synchronous
  * @returns In-memory configuration instance that never reads files or environment variables
  *
  * @example

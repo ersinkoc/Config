@@ -88,6 +88,7 @@ export function Plugins() {
   // Hot reload
   onChange?: (event: ConfigChangeEvent) => void | Promise<void>;
 
+  // Called by config.destroy() and kernel.plugins.unregister()
   onDestroy?: () => void | Promise<void>;
   onError?: (error: Error) => void;
 }`}

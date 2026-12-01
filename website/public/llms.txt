@@ -64,7 +64,7 @@ For `name: 'myapp'` and environment `production`, sources are merged in this ord
 | 5 | `paths` option | resolved against `cwd`; **must exist** |
 | 6 | Environment variables | from `process.env` and `.env` / `.env.myapp` files |
 
-Loading throws `ConfigNotFoundError` when no files are found and no `defaults` were given.
+Loading throws `ConfigNotFoundError` when no configuration files are found and no `defaults` were given. A `.env` file on its own does not count (it only supplies environment variables); files listed in `paths` always do.
 
 ### Environment variables
 
@@ -235,10 +235,11 @@ One `change` event is emitted per changed path. Atomic saves (write to a temp fi
 | `watch()` / `unwatch()` | Start / stop hot reload |
 | `on(event, handler)` / `off(event, handler)` | `change`, `reload`, `error`, `watch:start`, `watch:stop` |
 | `use(plugin)` / `plugins()` | Install / list plugins (load hooks apply from the next `reload()`) |
+| `destroy()` | Stop watching, await each plugin's `onDestroy` (reverse install order), remove plugins and handlers |
 
 ### Other exports
 
-`createConfig(data, plugins?)` builds an in-memory config (no files, no env). `defineConfig(data)` types configuration modules. Parsers (`yamlParser`, `tomlParser`, `iniParser`, `envParser`, `jsonParser`) expose `parse` and `stringify`. Utilities: `encrypt`, `decrypt`, `get`, `set`, `deepClone`, `mergeConfigs`, `diffPaths`, `applyEnvOverrides`.
+`createConfig(data, plugins?)` builds an in-memory config (no files, no env); the plugins' `onAfterMerge` hooks (interpolation, decryption, validation) run on creation and must be synchronous. `defineConfig(data)` types configuration modules. Parsers (`yamlParser`, `tomlParser`, `iniParser`, `envParser`, `jsonParser`) expose `parse` and `stringify`. Utilities: `encrypt`, `decrypt`, `get`, `set`, `deepClone`, `mergeConfigs`, `diffPaths`, `applyEnvOverrides`.
 
 ### Errors
 

@@ -44,9 +44,56 @@ export class PluginManager implements PluginManager {
    * pluginManager.unregister('my-plugin');
    * ```
    */
+  /**
+   * Remove a plugin. An installed plugin's `onDestroy` hook is called; a
+   * rejected (async) hook is reported to the plugin's `onError`.
+   */
   unregister(name: string): void {
+    const plugin = this.take(name);
+    if (!plugin?.onDestroy) {
+      return;
+    }
+    let result: void | Promise<void>;
+    try {
+      result = plugin.onDestroy();
+    } catch (error) {
+      throw this.destroyError(plugin, error);
+    }
+    if (result instanceof Promise) {
+      result.catch((error: unknown) => {
+        plugin.onError?.(error instanceof Error ? error : new Error(String(error)));
+      });
+    }
+  }
+
+  /** Remove a plugin and wait for its `onDestroy` hook. */
+  async unregisterAsync(name: string): Promise<void> {
+    const plugin = this.take(name);
+    if (!plugin?.onDestroy) {
+      return;
+    }
+    try {
+      await plugin.onDestroy();
+    } catch (error) {
+      throw this.destroyError(plugin, error);
+    }
+  }
+
+  /** Forget a plugin; returns it when it was installed. */
+  private take(name: string): ConfigPlugin | undefined {
+    const plugin = this.plugins.get(name);
+    const wasInstalled = this.installed.has(name);
     this.plugins.delete(name);
     this.installed.delete(name);
+    return wasInstalled ? plugin : undefined;
+  }
+
+  private destroyError(plugin: ConfigPlugin, error: unknown): PluginError {
+    const err = error instanceof Error ? error : new Error(String(error));
+    plugin.onError?.(err);
+    const wrapped = new PluginError(`Plugin '${plugin.name}' failed in onDestroy: ${err.message}`, plugin.name);
+    (wrapped as Error & { cause?: unknown }).cause = error;
+    return wrapped;
   }
 
   /**

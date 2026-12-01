@@ -125,7 +125,8 @@ const typedConfig = await loadConfig<AppConfig>({ name: 'myapp' });`}
         <h3>createConfig(data, plugins?) / defineConfig(data)</h3>
         <p>
           <code>createConfig()</code> builds an in-memory Config from a copy of <code>data</code>; it never reads files
-          or environment variables. <code>defineConfig()</code> returns its argument unchanged and is used to type
+          or environment variables. The plugins' <code>onAfterMerge</code> hooks (interpolation, decryption, validation) run
+          on creation and must be synchronous. <code>defineConfig()</code> returns its argument unchanged and is used to type
           configuration modules such as <code>myapp.config.mts</code>.
         </p>
         <CodeBlockIDE
@@ -312,6 +313,18 @@ config.unwatch();`}
           filename="watch-examples.ts"
         />
 
+        <h3 id="destroy">destroy()</h3>
+        <p>
+          Stops watching, awaits each installed plugin's <code>onDestroy</code> hook (in reverse install order) and removes
+          the plugins and event handlers.
+        </p>
+        <CodeBlockIDE
+          code={`await config.destroy();
+config.plugins(); // []`}
+          language="typescript"
+          filename="destroy.ts"
+        />
+
         <h3 id="events">on(event, callback) / off(event, callback)</h3>
         <p>
           Subscribe to configuration events: <code>change</code> (<code>{'{ path, oldValue, newValue, file, timestamp }'}</code>),{' '}
@@ -428,6 +441,7 @@ const merged = await loadConfig({
   // Called for each changed path after a watched file changed
   onChange?: (event: ConfigChangeEvent) => void | Promise<void>;
 
+  // Called by config.destroy() and kernel.plugins.unregister()
   onDestroy?: () => void | Promise<void>;
   onError?: (error: Error) => void;
 }`}

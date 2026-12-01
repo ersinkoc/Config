@@ -89,7 +89,9 @@ export class ConfigImpl<T = unknown> implements Config<T> {
   static fromObject<T>(data: Record<string, unknown>, plugins?: ConfigPlugin[]): ConfigImpl<T> {
     const config = new ConfigImpl<T>({ name: 'app', defaults: data, envPrefix: false, plugins });
     config.inMemory = true;
-    config.commit(deepClone(data), []);
+    // Same post-merge hooks as loadConfig() (interpolation, decryption,
+    // validation, defaults), run synchronously since createConfig() is sync.
+    config.commit(config.afterMergeSync(deepClone(data)), []);
     return config;
   }
 
@@ -267,6 +269,23 @@ export class ConfigImpl<T = unknown> implements Config<T> {
     return this.kernel.plugins.listInstalled();
   }
 
+  async destroy(): Promise<void> {
+    this.unwatch();
+    // Reverse install order, so plugins are torn down before their dependencies.
+    const errors: Error[] = [];
+    for (const name of this.kernel.plugins.listInstalled().reverse()) {
+      try {
+        await this.kernel.plugins.unregisterAsync(name);
+      } catch (error) {
+        errors.push(toError(error));
+      }
+    }
+    this.eventHandlers.clear();
+    if (errors.length > 0) {
+      throw errors[0];
+    }
+  }
+
   /**
    * Gets the underlying kernel instance.
    */
@@ -309,12 +328,13 @@ export class ConfigImpl<T = unknown> implements Config<T> {
 
     const explicitFiles = [...new Set(resolvePaths(options.paths ?? [], cwd))];
     const explicitSet = new Set(explicitFiles);
-    const files = [
-      ...findConfigFiles(options.name, cwd, env).filter(file => !explicitSet.has(file)),
-      ...explicitFiles,
-    ];
+    const discovered = findConfigFiles(options.name, cwd, env).filter(file => !explicitSet.has(file));
+    const files = [...discovered, ...explicitFiles];
 
-    if (files.length === 0 && !options.defaults) {
+    // A discovered .env only adds environment variables; on its own it is not
+    // a configuration file.
+    const foundConfig = explicitFiles.length > 0 || discovered.some(file => detectFormat(file) !== 'env');
+    if (!foundConfig && !options.defaults) {
       throw new ConfigNotFoundError(`${cwd} (no ${options.name}.config.* files and no defaults)`);
     }
 
@@ -360,6 +380,30 @@ export class ConfigImpl<T = unknown> implements Config<T> {
     this.data = data;
     this.configFiles = files;
     this.kernel.context.config = data;
+  }
+
+  private afterMergeSync(input: Record<string, unknown>): Record<string, unknown> {
+    let data = input;
+    for (const plugin of this.pluginsWith('onAfterMerge')) {
+      const result: unknown = this.runHook(plugin, 'onAfterMerge', () => plugin.onAfterMerge!(data));
+      if (result instanceof Promise || (typeof result === 'object' && result !== null && typeof (result as { then?: unknown }).then === 'function')) {
+        // Avoid an unhandled rejection from the hook we cannot wait for.
+        void Promise.resolve(result).catch(() => undefined);
+        throw new PluginError(
+          `Plugin '${plugin.name}' has an asynchronous onAfterMerge hook; createConfig() is synchronous. ` +
+            `Use loadConfig({ name, defaults, envPrefix: false, plugins }) instead.`,
+          plugin.name
+        );
+      }
+      if (result === undefined) {
+        continue;
+      }
+      if (!isPlainObject(result)) {
+        throw new PluginError(`Plugin '${plugin.name}' onAfterMerge must return an object`, plugin.name);
+      }
+      data = result;
+    }
+    return data;
   }
 
   private async afterMerge(input: Record<string, unknown>): Promise<Record<string, unknown>> {
