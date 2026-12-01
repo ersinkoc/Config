@@ -1,8 +1,8 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 /**
  * Integration tests for ConfigImpl against a real file system.
  */
 
-import { jest } from '@jest/globals';
 import { mkdtempSync, rmSync, writeFileSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -313,7 +313,7 @@ describe('plugins', () => {
 
   it('propagates plugin failures as PluginError and notifies onError', async () => {
     write('app.config.json', '{}');
-    const onError = jest.fn();
+    const onError = vi.fn();
     const plugin: ConfigPlugin = {
       name: 'failing',
       version: '1',
@@ -457,7 +457,7 @@ describe('API', () => {
   it('emits reload with the previous and new data', async () => {
     const file = write('app.config.json', JSON.stringify({ port: 1 }));
     const config = await loadConfig({ name: 'app', cwd: dir });
-    const handler = jest.fn();
+    const handler = vi.fn();
     config.on('reload', handler);
 
     writeFileSync(file, JSON.stringify({ port: 2 }));
@@ -471,7 +471,7 @@ describe('API', () => {
 
   it('routes handler failures to error listeners or process warnings', async () => {
     const config = createConfig({});
-    const warning = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     try {
       config.on('reload', () => {
         throw new Error('handler failed');
@@ -479,7 +479,7 @@ describe('API', () => {
       await config.reload();
       expect(warning).toHaveBeenCalledWith(expect.stringContaining('handler failed'));
 
-      const onError = jest.fn();
+      const onError = vi.fn();
       config.on('error', onError);
       await config.reload();
       expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'handler failed' }));
@@ -499,7 +499,7 @@ describe('watching', () => {
     const file = write('app.config.json', JSON.stringify({ port: 1, db: { host: 'a', user: 'u' } }));
     const config = await loadConfig({ name: 'app', cwd: dir, watch: true, watchOptions: { debounce: 20 } });
     const events: ConfigChangeEvent[] = [];
-    const started = jest.fn();
+    const started = vi.fn();
     config.on('watch:start', started);
 
     try {
@@ -580,7 +580,7 @@ describe('watching', () => {
 
   it('warns when an error has no listeners and when async handlers reject', async () => {
     const file = write('app.config.json', JSON.stringify({ port: 1 }));
-    const warning = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     const config = await loadConfig({ name: 'app', cwd: dir, watch: true, watchOptions: { debounce: 20 } });
     try {
       const warned = waitFor<void>(resolve => {
@@ -611,8 +611,8 @@ describe('watching', () => {
   it('watch and unwatch are idempotent and emit lifecycle events', async () => {
     write('app.config.json', '{}');
     const config = await loadConfig({ name: 'app', cwd: dir });
-    const start = jest.fn();
-    const stop = jest.fn();
+    const start = vi.fn();
+    const stop = vi.fn();
     config.on('watch:start', start);
     config.on('watch:stop', stop);
 

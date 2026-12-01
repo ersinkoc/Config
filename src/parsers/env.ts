@@ -48,31 +48,31 @@ class ENVParser implements ConfigParser {
         }
 
         // Skip comments
-        const trimmed = line!.trim();
+        const trimmed = line.trim();
         if (trimmed.startsWith('#')) {
           continue;
         }
 
         // Handle export statements
-        let keyValueLine = line!;
+        let keyValueLine = line;
         if (trimmed.startsWith('export ')) {
           keyValueLine = trimmed.substring(7).trim();
         }
 
         // Parse key-value pair
-        const equalsIndex = keyValueLine!.indexOf('=');
+        const equalsIndex = keyValueLine.indexOf('=');
         if (equalsIndex === -1) {
           // Invalid line
           throw new ParseError(
             `Invalid line: expected key=value pair`,
             file,
             lineNum,
-            line!.length
+            line.length
           );
         }
 
-        const key = keyValueLine!.substring(0, equalsIndex).trim();
-        let value = keyValueLine!.substring(equalsIndex + 1).trim();
+        const key = keyValueLine.substring(0, equalsIndex).trim();
+        let value = keyValueLine.substring(equalsIndex + 1).trim();
 
         // Remove inline comments (but not in quoted strings)
         if (!((value.startsWith('"') && value.includes('"')) ||
@@ -133,7 +133,7 @@ class ENVParser implements ConfigParser {
    */
   private expandVariables(value: string, env: Record<string, string>): string {
     // Pattern for ${VAR:-default}
-    value = value.replace(/\$\{([a-zA-Z_][a-zA-Z0-9_]*)(:-([^}]*))?\}/g, (match, varName, _, defaultValue) => {
+    value = value.replace(/\$\{([a-zA-Z_][a-zA-Z0-9_]*)(:-([^}]*))?\}/g, (match: string, varName: string, _: string | undefined, defaultValue: string | undefined) => {
       const envValue = env[varName];
       if (envValue !== undefined && envValue !== '') {
         return envValue;
@@ -142,7 +142,7 @@ class ENVParser implements ConfigParser {
     });
 
     // Pattern for $VAR
-    value = value.replace(/\$([a-zA-Z_][a-zA-Z0-9_]*)/g, (match, varName) => {
+    value = value.replace(/\$([a-zA-Z_][a-zA-Z0-9_]*)/g, (match: string, varName: string) => {
       const envValue = env[varName];
       if (envValue !== undefined && envValue !== '') {
         return envValue;
@@ -151,7 +151,7 @@ class ENVParser implements ConfigParser {
     });
 
     // Pattern for ${VAR}
-    value = value.replace(/\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (match, varName) => {
+    value = value.replace(/\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (match: string, varName: string) => {
       const envValue = env[varName];
       if (envValue !== undefined && envValue !== '') {
         return envValue;
@@ -239,7 +239,7 @@ class ENVParser implements ConfigParser {
     }
 
     if (typeof value === 'string') {
-      const str = value as string;
+      const str = value;
       // Quote if contains special characters
       if (str.includes(' ') || str.includes('#') || str.includes('=') || str.includes('$')) {
         return `"${str.replace(/"/g, '\\"')}"`;
@@ -251,6 +251,7 @@ class ENVParser implements ConfigParser {
       return value.map((item) => this.valueToString(item)).join(',');
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- remaining values (bigint, Date, …) keep their String() form
     return String(value);
   }
 }

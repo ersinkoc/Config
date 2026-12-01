@@ -1,17 +1,11 @@
 // @ts-nocheck
+import { describe, it, expect } from 'vitest';
 /**
  * Real crypto tests without mocks - for testing actual encryption/decryption
  */
 
-// Unmock crypto module to use real implementation
-jest.unmock('node:crypto');
-
-// Need to clear module cache and reimport
-jest.resetModules();
-
-// Import after unmocking
-const crypto = require('../utils/crypto.js');
-const { encrypt, decrypt, encryptObject, decryptObject } = crypto;
+// vitest mocks are per test file: this file imports the real node:crypto
+import { encrypt, decrypt, encryptObject, decryptObject } from '../utils/crypto.js';
 
 describe('Real crypto round-trip tests', () => {
   const password = 'test-password-123';

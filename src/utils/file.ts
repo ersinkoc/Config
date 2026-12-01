@@ -232,7 +232,7 @@ export async function loadTypeScriptSource(filePath: string): Promise<Record<str
   url.searchParams.set('version', [metadata.ino, metadata.mtimeNs, metadata.ctimeNs].join('-'));
 
   try {
-    const { default: data }: { default?: unknown } = await import(url.href);
+    const { default: data } = (await import(url.href)) as { default?: unknown };
     if (data && typeof data === 'object') {
       const prototype: unknown = Object.getPrototypeOf(data);
       if (prototype === Object.prototype || prototype === null) {

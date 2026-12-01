@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { describe, it, expect, vi } from 'vitest';
 /**
  * Tests for utils/crypto.ts
  */
@@ -7,12 +8,12 @@
 let randomCounter = 0;
 
 // Mock Node.js crypto module
-jest.mock('node:crypto', () => {
-  const crypto = jest.requireActual('node:crypto');
+vi.mock('node:crypto', async () => {
+  const crypto = await vi.importActual<typeof nodeCrypto>('node:crypto');
 
   return {
     ...crypto,
-    randomBytes: jest.fn((size: number, callback?: (error: Error | null, bytes: Buffer) => void) => {
+    randomBytes: vi.fn((size: number, callback?: (error: Error | null, bytes: Buffer) => void) => {
       // Generate unique random bytes based on counter
       const result = Buffer.alloc(size);
       for (let i = 0; i < size; i++) {
@@ -21,7 +22,7 @@ jest.mock('node:crypto', () => {
       randomCounter++;
       return callback ? callback(null, result) : result;
     }),
-    scryptSync: jest.fn((password: string, salt: string, keyLength: number) => {
+    scryptSync: vi.fn((password: string, salt: string, keyLength: number) => {
       // Create deterministic but different keys based on password and salt
       const combined = password + salt;
       const hash = crypto.createHash('sha256').update(combined).digest();
@@ -33,30 +34,30 @@ jest.mock('node:crypto', () => {
       }
       return result;
     }),
-    createCipheriv: jest.fn(() => {
+    createCipheriv: vi.fn(() => {
       // Mock cipher that simulates encryption
       let encryptedData = '';
 
       return {
-        update: jest.fn((data: string) => {
+        update: vi.fn((data: string) => {
           // For mock purposes, just return the data as hex string
           encryptedData = Buffer.from(data).toString('hex');
           return encryptedData;
         }),
-        final: jest.fn(() => {
+        final: vi.fn(() => {
           return '';
         }),
-        getAuthTag: jest.fn(() => {
+        getAuthTag: vi.fn(() => {
           // Return a mock auth tag
           return Buffer.from('00000000000000000000000000000000', 'hex');
         }),
-        setAuthTagLength: jest.fn(),
+        setAuthTagLength: vi.fn(),
       };
     }),
-    createDecipheriv: jest.fn(() => {
+    createDecipheriv: vi.fn(() => {
       // Mock decipher that simulates decryption
       return {
-        update: jest.fn((data: string) => {
+        update: vi.fn((data: string) => {
           // For mock purposes, convert hex back to string
           if (data && data.length > 0) {
             try {
@@ -67,14 +68,14 @@ jest.mock('node:crypto', () => {
           }
           return '';
         }),
-        final: jest.fn(() => {
+        final: vi.fn(() => {
           return '';
         }),
-        setAuthTag: jest.fn(),
-        setAuthTagLength: jest.fn(),
+        setAuthTag: vi.fn(),
+        setAuthTagLength: vi.fn(),
       };
     }),
-    createHash: jest.fn((algorithm: string) => {
+    createHash: vi.fn((algorithm: string) => {
       return crypto.createHash(algorithm);
     }),
   };
@@ -93,6 +94,7 @@ import {
   validateOptions,
   type EncryptionOptions,
 } from '../utils/crypto.js';
+import * as nodeCrypto from 'node:crypto';
 
 describe('generateSalt', () => {
   it('should generate a salt with default length', () => {
@@ -554,17 +556,11 @@ describe('Integration tests', () => {
 
 describe('Encryption error handling', () => {
   it('should throw wrapped error when encryption fails', () => {
-    // Mock createCipheriv to throw an error
-    const crypto = require('node:crypto');
-    const originalCreateCipheriv = crypto.createCipheriv;
-
-    crypto.createCipheriv = jest.fn(() => {
+    // Make the mocked createCipheriv throw once
+    vi.mocked(nodeCrypto.createCipheriv).mockImplementationOnce(() => {
       throw new Error('Cipher creation failed');
     });
 
     expect(() => encrypt('data', 'password')).toThrow('Encryption failed: Cipher creation failed');
-
-    // Restore
-    crypto.createCipheriv = originalCreateCipheriv;
   });
 });

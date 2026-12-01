@@ -160,7 +160,7 @@ export function deepMerge(
   if (Array.isArray(source)) {
     if (!Array.isArray(target)) {
       // Target is not an array, replace with source array
-      return [...source];
+      return [...(source as unknown[])];
     }
 
     // Both are arrays, merge based on strategy

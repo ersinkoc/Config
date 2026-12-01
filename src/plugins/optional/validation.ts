@@ -91,7 +91,7 @@ export interface ValidationOptions {
  * ```
  */
 export function validationPlugin(options: ValidationOptions): ConfigPlugin {
-  const schema = options.schema as ValidationSchema;
+  const schema = options.schema;
   const useDefaults = options.useDefaults ?? true;
 
   return {

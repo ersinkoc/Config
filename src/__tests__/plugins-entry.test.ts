@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import * as plugins from '../plugins/index.js';
 
 describe('the public plugins entry', () => {

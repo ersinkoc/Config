@@ -103,8 +103,8 @@ class INIParser implements ConfigParser {
             this.setValue(result, currentSection, currentKey, currentValue);
           }
 
-          const key = line!.substring(0, equalsIndex).trim();
-          let value = line!.substring(equalsIndex + 1).trim();
+          const key = line.substring(0, equalsIndex).trim();
+          let value = line.substring(equalsIndex + 1).trim();
 
           // Remove inline comment
           const commentIndex = value.indexOf(';');
@@ -129,14 +129,14 @@ class INIParser implements ConfigParser {
           isInValue = true;
         } else if (isInValue && currentKey) {
           // We're in the middle of a multi-line value
-          currentValue += '\n' + line!;
+          currentValue += '\n' + line;
         } else {
           // Invalid line
           throw new ParseError(
             `Invalid line: expected key=value pair`,
             file,
             lineNum,
-            line!.length
+            line.length
           );
         }
       }
@@ -281,7 +281,7 @@ class INIParser implements ConfigParser {
 
     if (typeof value === 'string') {
       // Check if string needs quotes
-      const str = value as string;
+      const str = value;
       if (str.includes(' ') || str.includes(';') || str.includes('#') || str.includes('=')) {
         // Escape quotes and wrap in double quotes
         return `"${str.replace(/"/g, '\\"')}"`;
@@ -293,6 +293,7 @@ class INIParser implements ConfigParser {
       return value.map((item) => this.valueToString(item)).join(', ');
     }
 
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- remaining values (bigint, Date, …) keep their String() form
     return String(value);
   }
 }

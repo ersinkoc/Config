@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 /**
  * Tests for parsers/toml.ts (TOML v1.0.0).
  *

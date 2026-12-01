@@ -6,6 +6,10 @@ import { test } from 'node:test';
 import { createRequire } from 'node:module';
 import { ConfigNotFoundError, loadConfig, loadTypeScriptSource, ParseError, parserRegistry } from '@oxog/config';
 
+// Loading .ts sources needs Node's built-in type stripping (Node 22.18+, 23.6+);
+// the CI's Node 18 and 20 jobs run the remaining checks.
+const typed = { skip: process.features.typescript ? false : 'needs Node with TypeScript type stripping' };
+
 async function project(t, type = 'module') {
   const cwd = await mkdtemp(join(tmpdir(), 'typed config #'));
   t.after(() => rm(cwd, { recursive: true, force: true }));
@@ -13,7 +17,7 @@ async function project(t, type = 'module') {
   return cwd;
 }
 
-test('discovers and merges a WrongForm TypeScript config with an imported local helper', async t => {
+test('discovers and merges a WrongForm TypeScript config with an imported local helper', typed, async t => {
   const cwd = await project(t);
   await writeFile(join(cwd, 'shared.ts'), 'export const port: number = 3000;');
   await writeFile(join(cwd, 'wrongform.config.json'), '{"database":{"poolSize":10}}');
@@ -28,7 +32,7 @@ test('discovers and merges a WrongForm TypeScript config with an imported local 
   assert.deepEqual(config.toObject(), { mode: 'all', port: 8080, database: { poolSize: 10, tls: true } });
 });
 
-test('resolves explicit paths relative to cwd, gives them precedence and deduplicates them', async t => {
+test('resolves explicit paths relative to cwd, gives them precedence and deduplicates them', typed, async t => {
   const cwd = await project(t);
   await writeFile(join(cwd, 'wrongform.config.ts'), 'export default { plugins: ["audit"], port: 3000 };');
   await writeFile(join(cwd, 'override.config.ts'), 'export default { port: 8080 };');
@@ -43,7 +47,7 @@ test('resolves explicit paths relative to cwd, gives them precedence and dedupli
   assert.deepEqual(config.toObject(), { plugins: ['audit'], port: 8080 });
 });
 
-test('reloads changes to the entry and keeps the last settings when the new file fails', async t => {
+test('reloads changes to the entry and keeps the last settings when the new file fails', typed, async t => {
   const cwd = await project(t);
   const file = join(cwd, 'wrongform.config.ts');
   await writeFile(file, 'export default { port: 3000 };');
@@ -73,7 +77,7 @@ test('rejects missing and invalid explicit TypeScript sources', async t => {
   }
 });
 
-test('loads an explicit TypeScript ES module from a CommonJS project and consumer', async t => {
+test('loads an explicit TypeScript ES module from a CommonJS project and consumer', typed, async t => {
   const cwd = await project(t, 'commonjs');
   await writeFile(join(cwd, 'wrongform.config.mts'), 'export default { port: 3000 as number };');
   const require = createRequire(import.meta.url);
@@ -100,7 +104,7 @@ test('honors a custom parser registered before loading a TypeScript path', async
   assert.equal(config.get('port'), 3000);
 });
 
-test('reads a single TypeScript source through the public file loader', async t => {
+test('reads a single TypeScript source through the public file loader', typed, async t => {
   const cwd = await project(t);
   await writeFile(join(cwd, 'wrongform.config.ts'), 'throw new Error("Wrong file");');
   const file = join(cwd, 'selected.mts');

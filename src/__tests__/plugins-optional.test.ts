@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { describe, it, expect, vi } from 'vitest';
 /**
  * Tests for optional plugins
  */
@@ -26,19 +27,19 @@ import iniParserDefault from '../plugins/optional/ini-parser.js';
 // Mock kernel
 const createMockKernel = () => ({
   context: {},
-  load: jest.fn(),
-  get: jest.fn(),
-  set: jest.fn(),
-  delete: jest.fn(),
-  has: jest.fn(),
-  merge: jest.fn(),
-  watch: jest.fn(),
-  unwatch: jest.fn(),
-  use: jest.fn(),
+  load: vi.fn(),
+  get: vi.fn(),
+  set: vi.fn(),
+  delete: vi.fn(),
+  has: vi.fn(),
+  merge: vi.fn(),
+  watch: vi.fn(),
+  unwatch: vi.fn(),
+  use: vi.fn(),
   events: {
-    on: jest.fn(),
-    off: jest.fn(),
-    emit: jest.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
+    emit: vi.fn(),
   },
 });
 

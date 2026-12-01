@@ -268,7 +268,7 @@ export function deepClone<T>(obj: T): T {
   }
 
   if (obj instanceof Array) {
-    return obj.map(item => deepClone(item)) as unknown as T;
+    return obj.map((item: unknown) => deepClone(item)) as unknown as T;
   }
 
   const cloned: Record<string, unknown> = {};

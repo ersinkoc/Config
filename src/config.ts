@@ -281,8 +281,9 @@ export class ConfigImpl<T = unknown> implements Config<T> {
       }
     }
     this.eventHandlers.clear();
-    if (errors.length > 0) {
-      throw errors[0];
+    const firstError = errors[0];
+    if (firstError) {
+      throw firstError;
     }
   }
 

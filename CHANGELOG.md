@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- `@oxog/config/package.json` is exported, and `typesVersions` maps `@oxog/config/plugins`
+  to its declarations for TypeScript's `node10` (`moduleResolution: "node"`) resolution.
+  The JavaScript and declaration files are unchanged.
+
+### Internal
+- Tooling: adopted oxog-standard. Tests run on vitest 4 instead of jest (same tests,
+  same coverage thresholds); lint is typescript-eslint recommended-type-checked; managed CI
+  (Node 18 to 26) and Trusted Publishing release workflow; packed-archive checks with
+  publint and Are The Types Wrong. The package smoke tests moved to `tests/package/`.
+
 ## [2.0.1] - 2026-12-01
 
 ### Fixed

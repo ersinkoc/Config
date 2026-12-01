@@ -1,9 +1,9 @@
 // @ts-nocheck
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 /**
  * Tests for kernel/plugins.ts
  */
 
-import { jest } from '@jest/globals';
 import { PluginManager } from '../kernel/plugins.js';
 import { PluginError } from '../errors.js';
 import type { ConfigKernel, ConfigPlugin } from '../types.js';
@@ -15,10 +15,10 @@ const mockKernel = {
   cache: {} as any,
   fs: {} as any,
   context: { name: 'test', env: 'test', config: {} },
-  getPlugin: jest.fn(),
-  emit: jest.fn(),
-  on: jest.fn(),
-  off: jest.fn(),
+  getPlugin: vi.fn(),
+  emit: vi.fn(),
+  on: vi.fn(),
+  off: vi.fn(),
 } as unknown as ConfigKernel;
 
 describe('PluginManager', () => {
@@ -33,7 +33,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -46,7 +46,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -59,7 +59,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -72,12 +72,12 @@ describe('PluginManager', () => {
       const plugin1: ConfigPlugin = {
         name: 'plugin-1',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
       const plugin2: ConfigPlugin = {
         name: 'plugin-2',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin1);
@@ -93,7 +93,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -109,7 +109,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -130,12 +130,12 @@ describe('PluginManager', () => {
       const plugin1: ConfigPlugin = {
         name: 'plugin-1',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
       const plugin2: ConfigPlugin = {
         name: 'plugin-2',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin1);
@@ -153,7 +153,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.use(plugin);
@@ -167,7 +167,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.use(plugin);
@@ -181,7 +181,7 @@ describe('PluginManager', () => {
         name: 'test-plugin',
         version: '1.0.0',
         dependencies: ['missing-dep'],
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       expect(() => pluginManager.use(plugin)).toThrow(PluginError);
@@ -194,7 +194,7 @@ describe('PluginManager', () => {
       const depPlugin: ConfigPlugin = {
         name: 'dep-plugin',
         version: '1.0.0',
-        install: jest.fn(() => {
+        install: vi.fn(() => {
           installOrder.push('dep');
         }),
       };
@@ -203,7 +203,7 @@ describe('PluginManager', () => {
         name: 'main-plugin',
         version: '1.0.0',
         dependencies: ['dep-plugin'],
-        install: jest.fn(() => {
+        install: vi.fn(() => {
           installOrder.push('main');
         }),
       };
@@ -220,21 +220,21 @@ describe('PluginManager', () => {
       const plugin1: ConfigPlugin = {
         name: 'plugin-1',
         version: '1.0.0',
-        install: jest.fn(() => installOrder.push('1')),
+        install: vi.fn(() => installOrder.push('1')),
       };
 
       const plugin2: ConfigPlugin = {
         name: 'plugin-2',
         version: '1.0.0',
         dependencies: ['plugin-1'],
-        install: jest.fn(() => installOrder.push('2')),
+        install: vi.fn(() => installOrder.push('2')),
       };
 
       const plugin3: ConfigPlugin = {
         name: 'plugin-3',
         version: '1.0.0',
         dependencies: ['plugin-2'],
-        install: jest.fn(() => installOrder.push('3')),
+        install: vi.fn(() => installOrder.push('3')),
       };
 
       // Register all plugins first
@@ -252,21 +252,21 @@ describe('PluginManager', () => {
       const depPlugin: ConfigPlugin = {
         name: 'dep-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       const mainPlugin1: ConfigPlugin = {
         name: 'main-1',
         version: '1.0.0',
         dependencies: ['dep-plugin'],
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       const mainPlugin2: ConfigPlugin = {
         name: 'main-2',
         version: '1.0.0',
         dependencies: ['dep-plugin'],
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(depPlugin);
@@ -280,7 +280,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(() => {
+        install: vi.fn(() => {
           throw new Error('Install failed');
         }),
       };
@@ -293,7 +293,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(() => {
+        install: vi.fn(() => {
           throw new Error('Custom error message');
         }),
       };
@@ -310,7 +310,7 @@ describe('PluginManager', () => {
         name: 'test-plugin',
         version: '1.0.0',
         dependencies: [],
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.use(plugin);
@@ -328,12 +328,12 @@ describe('PluginManager', () => {
       const plugin1: ConfigPlugin = {
         name: 'plugin-1',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
       const plugin2: ConfigPlugin = {
         name: 'plugin-2',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin1);
@@ -350,7 +350,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -369,12 +369,12 @@ describe('PluginManager', () => {
       const plugin1: ConfigPlugin = {
         name: 'plugin-1',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
       const plugin2: ConfigPlugin = {
         name: 'plugin-2',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin1);
@@ -391,7 +391,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -407,7 +407,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -423,7 +423,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -438,7 +438,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -454,7 +454,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -469,7 +469,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.use(plugin);
@@ -481,7 +481,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -500,7 +500,7 @@ describe('PluginManager', () => {
         name: 'test-plugin',
         version: '1.0.0',
         dependencies: ['dep1', 'dep2'],
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -522,7 +522,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -543,13 +543,13 @@ describe('PluginManager', () => {
         name: 'plugin-1',
         version: '1.0.0',
         dependencies: ['dep1'],
-        install: jest.fn(),
+        install: vi.fn(),
       };
       const plugin2: ConfigPlugin = {
         name: 'plugin-2',
         version: '2.0.0',
         dependencies: [],
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin1);
@@ -573,7 +573,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -593,12 +593,12 @@ describe('PluginManager', () => {
       const plugin1: ConfigPlugin = {
         name: 'plugin-1',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
       const plugin2: ConfigPlugin = {
         name: 'plugin-2',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin1);
@@ -620,7 +620,7 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(plugin);
@@ -639,21 +639,21 @@ describe('PluginManager', () => {
       const pluginA: ConfigPlugin = {
         name: 'plugin-a',
         version: '1.0.0',
-        install: jest.fn(() => installOrder.push('a')),
+        install: vi.fn(() => installOrder.push('a')),
       };
 
       const pluginB: ConfigPlugin = {
         name: 'plugin-b',
         version: '1.0.0',
         dependencies: ['plugin-a'],
-        install: jest.fn(() => installOrder.push('b')),
+        install: vi.fn(() => installOrder.push('b')),
       };
 
       const pluginC: ConfigPlugin = {
         name: 'plugin-c',
         version: '1.0.0',
         dependencies: ['plugin-a', 'plugin-b'],
-        install: jest.fn(() => installOrder.push('c')),
+        install: vi.fn(() => installOrder.push('c')),
       };
 
       pluginManager.register(pluginA);
@@ -672,8 +672,8 @@ describe('PluginManager', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
-        onDestroy: jest.fn(),
+        install: vi.fn(),
+        onDestroy: vi.fn(),
       };
 
       // Register
@@ -697,21 +697,21 @@ describe('PluginManager', () => {
       const depPlugin: ConfigPlugin = {
         name: 'shared-dep',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       const plugin1: ConfigPlugin = {
         name: 'plugin-1',
         version: '1.0.0',
         dependencies: ['shared-dep'],
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       const plugin2: ConfigPlugin = {
         name: 'plugin-2',
         version: '1.0.0',
         dependencies: ['shared-dep'],
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       pluginManager.register(depPlugin);

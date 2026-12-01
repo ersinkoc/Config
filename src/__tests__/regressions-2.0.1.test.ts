@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 /**
  * Regression tests for the 2.0.1 fixes. Each block failed against 2.0.0.
  */
@@ -147,6 +148,7 @@ describe('onDestroy is called (2.0.1)', () => {
     kernel.plugins.use(
       tracked('throws', calls, {
         onDestroy: () => {
+          // eslint-disable-next-line @typescript-eslint/only-throw-error -- a plugin that throws a non-Error value
           throw 'plain';
         },
       })

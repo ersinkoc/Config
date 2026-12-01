@@ -93,7 +93,8 @@ export class EventBus implements EventBus {
    */
   once(event: string, handler: PluginEventHandler): void {
     const onceHandler = (data: unknown) => {
-      handler(data);
+      // A rejected promise from a once handler is not reported (unlike `on` handlers); kept as is
+      void handler(data);
       this.off(event, onceHandler);
     };
     this.on(event, onceHandler);

@@ -189,6 +189,7 @@ export interface ConfigPlugin<TContext = ConfigContext> {
    * @param format - Configuration format
    * @returns Transformed data
    */
+  // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- documents that the hook may be async
   onAfterParse?: (data: unknown, format: string) => unknown | Promise<unknown>;
 
   /**
@@ -197,6 +198,7 @@ export interface ConfigPlugin<TContext = ConfigContext> {
    * @param config - Merged configuration
    * @returns Transformed configuration
    */
+  // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- documents that the hook may be async
   onAfterMerge?: (config: unknown) => unknown | Promise<unknown>;
 
   /**

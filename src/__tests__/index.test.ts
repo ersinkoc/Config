@@ -1,10 +1,10 @@
 // @ts-nocheck
+import { describe, it, expect, beforeEach, vi, type MockedFunction, type Mock } from 'vitest';
 /**
  * Tests for index.ts - main entry point
  */
 
 import { version } from '../../package.json';
-import { jest } from '@jest/globals';
 import {
   loadConfig,
   createConfig,
@@ -13,27 +13,27 @@ import {
 } from '../index.js';
 
 // Mock config.ts
-jest.mock('../config.js', () => ({
-  createConfigInstance: jest.fn(),
+vi.mock('../config.js', () => ({
+  createConfigInstance: vi.fn(),
   ConfigImpl: class MockConfigImpl {
-    static fromObject = jest.fn();
+    static fromObject = vi.fn();
   },
 }));
 
 import { ConfigImpl, createConfigInstance } from '../config.js';
 
-const mockedFromObject = ConfigImpl.fromObject as jest.Mock;
+const mockedFromObject = ConfigImpl.fromObject as Mock;
 
-const mockedCreateConfigInstance = createConfigInstance as jest.MockedFunction<typeof createConfigInstance>;
+const mockedCreateConfigInstance = createConfigInstance as MockedFunction<typeof createConfigInstance>;
 
 describe('loadConfig', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('should create config instance and load it', async () => {
     const mockConfig = {
-      load: jest.fn().mockResolvedValue(undefined),
+      load: vi.fn().mockResolvedValue(undefined),
     };
 
     mockedCreateConfigInstance.mockReturnValue(mockConfig as any);
@@ -57,7 +57,7 @@ describe('loadConfig', () => {
     }
 
     const mockConfig = {
-      load: jest.fn().mockResolvedValue(undefined),
+      load: vi.fn().mockResolvedValue(undefined),
     };
 
     mockedCreateConfigInstance.mockReturnValue(mockConfig as any);
@@ -69,7 +69,7 @@ describe('loadConfig', () => {
 
   it('should pass through options correctly', async () => {
     const mockConfig = {
-      load: jest.fn().mockResolvedValue(undefined),
+      load: vi.fn().mockResolvedValue(undefined),
     };
 
     mockedCreateConfigInstance.mockReturnValue(mockConfig as any);
@@ -90,7 +90,7 @@ describe('loadConfig', () => {
 
   it('should propagate load errors', async () => {
     const mockConfig = {
-      load: jest.fn().mockRejectedValue(new Error('Load failed')),
+      load: vi.fn().mockRejectedValue(new Error('Load failed')),
     };
 
     mockedCreateConfigInstance.mockReturnValue(mockConfig as any);
@@ -101,7 +101,7 @@ describe('loadConfig', () => {
 
 describe('createConfig', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   // Behaviour is covered against the real implementation in config.test.ts.
@@ -277,11 +277,11 @@ describe('default export', () => {
 describe('Integration tests', () => {
   it('should work with typical usage pattern', async () => {
     const mockConfig: any = {
-      get: jest.fn((path) => {
+      get: vi.fn((path) => {
         if (path === 'port') return 3000;
         return undefined;
       }),
-      load: jest.fn().mockResolvedValue(undefined),
+      load: vi.fn().mockResolvedValue(undefined),
     };
 
     mockedCreateConfigInstance.mockReturnValue(mockConfig);

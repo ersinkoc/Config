@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { describe, it, expect, beforeEach } from 'vitest';
 /**
  * Tests for kernel/cache.ts
  */

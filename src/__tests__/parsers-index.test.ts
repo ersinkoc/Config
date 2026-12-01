@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 /**
  * Tests for parsers/index.ts
  */
@@ -12,8 +13,8 @@ const createMockParser = (name: string, extensions: string[]): ConfigParser => (
   format: name,
   extensions,
   priority: 50,
-  parse: jest.fn(() => ({})),
-  stringify: jest.fn(() => ''),
+  parse: vi.fn(() => ({})),
+  stringify: vi.fn(() => ''),
 });
 
 describe('ParserRegistry', () => {

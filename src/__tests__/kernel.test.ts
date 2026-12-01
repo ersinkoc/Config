@@ -1,10 +1,17 @@
 // @ts-nocheck
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+// ES module namespaces cannot be spied on: wrap the real file helpers in spies
+vi.mock('../utils/file.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof fileUtils>();
+  return { ...actual, readFile: vi.fn(actual.readFile), exists: vi.fn(actual.exists) };
+});
 /**
  * Tests for kernel.ts
  */
 
-import { jest } from '@jest/globals';
 import { createKernel, ConfigKernelImpl } from '../kernel.js';
+import * as fileUtils from '../utils/file.js';
 import type { ConfigPlugin, KernelContext } from '../types.js';
 
 describe('createKernel', () => {
@@ -81,7 +88,7 @@ describe('ConfigKernelImpl', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       kernel.plugins.register(plugin);
@@ -96,7 +103,7 @@ describe('ConfigKernelImpl', () => {
 
   describe('emit', () => {
     it('should delegate to event bus', () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       kernel.events.on('test:event', handler);
 
       kernel.emit('test:event', { data: 'test' });
@@ -105,7 +112,7 @@ describe('ConfigKernelImpl', () => {
     });
 
     it('should emit without data', () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       kernel.events.on('test:event', handler);
 
       kernel.emit('test:event');
@@ -116,7 +123,7 @@ describe('ConfigKernelImpl', () => {
 
   describe('on', () => {
     it('should delegate to event bus', () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       kernel.on('test:event', handler);
 
       kernel.events.emit('test:event', { data: 'test' });
@@ -125,8 +132,8 @@ describe('ConfigKernelImpl', () => {
     });
 
     it('should register multiple handlers', () => {
-      const handler1 = jest.fn();
-      const handler2 = jest.fn();
+      const handler1 = vi.fn();
+      const handler2 = vi.fn();
 
       kernel.on('test', handler1);
       kernel.on('test', handler2);
@@ -140,7 +147,7 @@ describe('ConfigKernelImpl', () => {
 
   describe('off', () => {
     it('should delegate to event bus', () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       kernel.events.on('test:event', handler);
 
       kernel.off('test:event', handler);
@@ -152,7 +159,7 @@ describe('ConfigKernelImpl', () => {
 
   describe('initialize', () => {
     it('should emit initialization event', () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       kernel.events.on('kernel:initialized', handler);
 
       kernel.initialize();
@@ -161,7 +168,7 @@ describe('ConfigKernelImpl', () => {
     });
 
     it('should be idempotent', () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       kernel.events.on('kernel:initialized', handler);
 
       kernel.initialize();
@@ -174,7 +181,7 @@ describe('ConfigKernelImpl', () => {
 
   describe('shutdown', () => {
     it('should emit shutdown event', () => {
-      const handler = jest.fn();
+      const handler = vi.fn();
       kernel.events.on('kernel:shutdown', handler);
 
       kernel.shutdown();
@@ -195,7 +202,7 @@ describe('ConfigKernelImpl', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       kernel.plugins.register(plugin);
@@ -206,7 +213,7 @@ describe('ConfigKernelImpl', () => {
     });
 
     it('should remove all event listeners', () => {
-      kernel.events.on('test', jest.fn());
+      kernel.events.on('test', vi.fn());
 
       kernel.shutdown();
 
@@ -226,7 +233,7 @@ describe('ConfigKernelImpl', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn((k) => {
+        install: vi.fn((k) => {
           expect(k).toBe(kernel);
         }),
       };
@@ -240,12 +247,12 @@ describe('ConfigKernelImpl', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn((k) => {
+        install: vi.fn((k) => {
           k.emit('plugin:ready');
         }),
       };
 
-      const handler = jest.fn();
+      const handler = vi.fn();
       kernel.events.on('plugin:ready', handler);
 
       kernel.plugins.use(plugin);
@@ -257,8 +264,8 @@ describe('ConfigKernelImpl', () => {
       const plugin: ConfigPlugin = {
         name: 'test-plugin',
         version: '1.0.0',
-        install: jest.fn((k) => {
-          k.on('custom:event', jest.fn());
+        install: vi.fn((k) => {
+          k.on('custom:event', vi.fn());
         }),
       };
 
@@ -316,7 +323,7 @@ describe('ConfigKernelImpl', () => {
       const plugin: ConfigPlugin = {
         name: 'failing-plugin',
         version: '1.0.0',
-        install: jest.fn(() => {
+        install: vi.fn(() => {
           throw new Error('Install failed');
         }),
       };
@@ -328,7 +335,7 @@ describe('ConfigKernelImpl', () => {
       const failingPlugin: ConfigPlugin = {
         name: 'failing-plugin',
         version: '1.0.0',
-        install: jest.fn(() => {
+        install: vi.fn(() => {
           throw new Error('Install failed');
         }),
       };
@@ -336,7 +343,7 @@ describe('ConfigKernelImpl', () => {
       const workingPlugin: ConfigPlugin = {
         name: 'working-plugin',
         version: '1.0.0',
-        install: jest.fn(),
+        install: vi.fn(),
       };
 
       try {
@@ -354,8 +361,8 @@ describe('ConfigKernelImpl', () => {
 
   describe('Lifecycle', () => {
     it('should go through full lifecycle', () => {
-      const initHandler = jest.fn();
-      const shutdownHandler = jest.fn();
+      const initHandler = vi.fn();
+      const shutdownHandler = vi.fn();
 
       kernel.events.on('kernel:initialized', initHandler);
       kernel.events.on('kernel:shutdown', shutdownHandler);
@@ -411,27 +418,21 @@ describe('ConfigKernelImpl', () => {
 
     it('should call readFile', async () => {
       // Mock the underlying readFile function
-      const mockReadFile = jest.spyOn(require('../utils/file.js'), 'readFile');
-      mockReadFile.mockResolvedValue('content');
+      vi.mocked(fileUtils.readFile).mockResolvedValueOnce('content');
 
       const result = await kernel.fs.readFile('/test.txt');
       expect(result).toBe('content');
-
-      mockReadFile.mockRestore();
     });
 
     it('should call exists', async () => {
-      const mockExists = jest.spyOn(require('../utils/file.js'), 'exists');
-      mockExists.mockResolvedValue(true);
+      vi.mocked(fileUtils.exists).mockResolvedValueOnce(true);
 
       const result = await kernel.fs.exists('/test.txt');
       expect(result).toBe(true);
-
-      mockExists.mockRestore();
     });
 
     it('should call watchFile', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       expect(() => kernel.fs.watchFile('/test.txt', callback)).not.toThrow();
     });
 

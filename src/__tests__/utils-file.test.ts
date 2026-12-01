@@ -1,9 +1,9 @@
 // @ts-nocheck
+import { describe, it, expect, beforeEach, vi, type MockedFunction } from 'vitest';
 /**
  * Tests for utils/file.ts
  */
 
-import { jest } from '@jest/globals';
 import {
   readFile,
   exists,
@@ -22,32 +22,32 @@ import {
 import { ConfigNotFoundError, ParseError } from '../errors.js';
 
 // Mock fs modules
-jest.mock('node:fs/promises', () => ({
-  readFile: jest.fn(),
-  stat: jest.fn(),
+vi.mock('node:fs/promises', () => ({
+  readFile: vi.fn(),
+  stat: vi.fn(),
 }));
 
-jest.mock('node:fs', () => ({
-  existsSync: jest.fn(),
-  watch: jest.fn(),
+vi.mock('node:fs', () => ({
+  existsSync: vi.fn(),
+  watch: vi.fn(),
 }));
 
 import { readFile as fsReadFile, stat as fsStat } from 'node:fs/promises';
 import { existsSync, watch as fsWatch } from 'node:fs';
 
-const mockedReadFile = fsReadFile as jest.MockedFunction<typeof fsReadFile>;
-const mockedStat = fsStat as jest.MockedFunction<typeof fsStat>;
-const mockedExistsSync = existsSync as jest.MockedFunction<typeof existsSync>;
-const mockedWatch = fsWatch as jest.MockedFunction<typeof fsWatch>;
+const mockedReadFile = fsReadFile as MockedFunction<typeof fsReadFile>;
+const mockedStat = fsStat as MockedFunction<typeof fsStat>;
+const mockedExistsSync = existsSync as MockedFunction<typeof existsSync>;
+const mockedWatch = fsWatch as MockedFunction<typeof fsWatch>;
 
 describe('readFile', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('should read file content successfully', async () => {
     const content = 'file content';
-    mockedReadFile.mockResolvedValueOnce(content as any);
+    mockedReadFile.mockResolvedValueOnce(content);
 
     const result = await readFile('/path/to/file.txt');
     expect(result).toBe(content);
@@ -75,7 +75,7 @@ describe('readFile', () => {
   });
 
   it('should handle empty file', async () => {
-    mockedReadFile.mockResolvedValueOnce('' as any);
+    mockedReadFile.mockResolvedValueOnce('');
 
     const result = await readFile('/empty/file.txt');
     expect(result).toBe('');
@@ -83,7 +83,7 @@ describe('readFile', () => {
 
   it('should handle file with special characters', async () => {
     const content = 'Special chars: \n\t\r';
-    mockedReadFile.mockResolvedValueOnce(content as any);
+    mockedReadFile.mockResolvedValueOnce(content);
 
     const result = await readFile('/special/file.txt');
     expect(result).toBe(content);
@@ -91,7 +91,7 @@ describe('readFile', () => {
 
   it('should handle unicode content', async () => {
     const content = 'Hello 世界 🌍';
-    mockedReadFile.mockResolvedValueOnce(content as any);
+    mockedReadFile.mockResolvedValueOnce(content);
 
     const result = await readFile('/unicode/file.txt');
     expect(result).toBe(content);
@@ -100,7 +100,7 @@ describe('readFile', () => {
 
 describe('exists', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('should return true when file exists', async () => {
@@ -112,7 +112,7 @@ describe('exists', () => {
   });
 
   it('should return false when file does not exist', async () => {
-    mockedStat.mockRejectedValueOnce({ code: 'ENOENT' } as any);
+    mockedStat.mockRejectedValueOnce({ code: 'ENOENT' });
 
     const result = await exists('/nonexistent/file.txt');
     expect(result).toBe(false);
@@ -128,7 +128,7 @@ describe('exists', () => {
 
 describe('pathExistsSync', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('should return true when path exists', () => {
@@ -187,7 +187,7 @@ describe('resolvePaths', () => {
 
 describe('findConfigFiles', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('should find base config file', () => {
@@ -350,7 +350,7 @@ describe('detectFormat', () => {
 
 describe('watchFile', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('should watch file for changes', async () => {
@@ -360,7 +360,7 @@ describe('watchFile', () => {
       return {} as any;
     });
 
-    const callback = jest.fn();
+    const callback = vi.fn();
     const watcher = await watchFile('/path/to/file.txt', callback);
 
     expect(mockedWatch).toHaveBeenCalledWith('/path/to/file.txt', expect.any(Function));
@@ -379,7 +379,7 @@ describe('watchFile', () => {
   });
 
   it('should return watcher with close method', async () => {
-    const mockWatcher = { close: jest.fn() };
+    const mockWatcher = { close: vi.fn() };
     mockedWatch.mockReturnValue(mockWatcher as any);
 
     const watcher = await watchFile('/path/to/file.txt', () => {});
@@ -404,7 +404,7 @@ describe('watchFile', () => {
       return {} as any;
     });
 
-    const callback = jest.fn();
+    const callback = vi.fn();
     await watchFile('/path/to/file.txt', callback);
 
     if (watchCallback) {
@@ -420,7 +420,7 @@ describe('watchFile', () => {
 
 describe('ensureDir', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('should pass when directory exists', async () => {
@@ -431,8 +431,8 @@ describe('ensureDir', () => {
 
   it('should reject when parent directory does not exist', async () => {
     mockedStat
-      .mockRejectedValueOnce({ code: 'ENOENT' } as any)
-      .mockRejectedValueOnce({ code: 'ENOENT' } as any);
+      .mockRejectedValueOnce({ code: 'ENOENT' })
+      .mockRejectedValueOnce({ code: 'ENOENT' });
 
     await expect(ensureDir('/nonexistent/parent/dir')).rejects.toThrow();
   });

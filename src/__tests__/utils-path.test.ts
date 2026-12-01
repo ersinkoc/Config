@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { describe, it, expect } from 'vitest';
 /**
  * Tests for utils/path.ts
  */
@@ -400,7 +401,7 @@ describe('deepClone', () => {
   it('should not mutate original', () => {
     const obj = { a: { b: 1 } };
     const cloned = deepClone(obj);
-    (cloned as { a: { b: number } }).a.b = 2;
+    (cloned).a.b = 2;
     expect(obj.a.b).toBe(1);
   });
 

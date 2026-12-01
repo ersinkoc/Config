@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { describe, it, expect } from 'vitest';
 /**
  * Tests for parsers/env.ts
  */
