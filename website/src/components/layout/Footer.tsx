@@ -39,7 +39,7 @@ export function Footer() {
           </div>
 
           <div className="flex items-center gap-3 text-sm text-muted-foreground">
-            <span>v2.0.1</span>
+            <span>v2.1.0</span>
             <span>•</span>
             <span>MIT License</span>
           </div>
