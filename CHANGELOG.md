@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-02
+
 ### Fixed
 - `.env` (behaviour change): variable expansion now follows dotenv-expand. Single-quoted values are literal (`'$HOME'` stays `$HOME`; it used to expand), `${VAR}`/`$VAR` resolve from variables defined earlier in the same file before `process.env` (it used to read only `process.env`), `\$` is a literal `$`, and substituted text is no longer expanded a second time.
 - `.env`: quoted values spanning several lines (for example a PEM key in double quotes), which the documentation lists as supported, threw `Invalid line`. A quote now closes on the first later line that contains it; an unclosed quote keeps the old single-line reading.
