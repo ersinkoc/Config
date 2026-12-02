@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-02
+
 ### Changed
 - `@oxog/config/package.json` is exported, and `typesVersions` maps `@oxog/config/plugins`
   to its declarations for TypeScript's `node10` (`moduleResolution: "node"`) resolution.
