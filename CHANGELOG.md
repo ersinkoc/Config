@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-02
+
 ### Documentation
 - README examples are now tested (`src/__tests__/readme-examples.test.ts`): each TypeScript block runs against a temporary project directory (the YAML quick-start file and the environment-variable overrides included), and a drift guard fails when the README changes without the test. The "Writing a plugin" example did not compile under `strict`: kernel event payloads are `unknown`, so `kernel.on('config:loaded', ({ files }) => ...)` is now written with an explicit cast.
 
