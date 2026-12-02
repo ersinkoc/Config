@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-02
+
 ### Fixed
 - INI: a `[__proto__]` (or `[name.__proto__]`) section wrote its keys onto `Object.prototype`, polluting every object in the process. Section and key names are now always stored as own properties of the parsed result.
 - INI: `;` and `#` inside quoted values were treated as comment starts, so `password = "p;ss"` parsed as `"p` and `iniParser.stringify()` output did not parse back. Quoted values now keep their contents, a comment after the closing quote is dropped, and `\"` reads as a literal quote.
