@@ -123,7 +123,10 @@ export function interpolationPlugin(options: InterpolationOptions = {}): ConfigP
           return resolved.get(path);
         }
         if (resolving.includes(path)) {
-          throw interpolationError(`Circular reference: ${[...resolving, path].join(' -> ')}`, path);
+          throw interpolationError(
+            `Circular reference: ${[...resolving, path].join(' -> ')}`,
+            path
+          );
         }
         resolving.push(path);
         const value = resolveValue(get(root, path), path);

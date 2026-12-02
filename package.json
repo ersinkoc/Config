@@ -64,7 +64,7 @@
     "release:dry-run": "npm run prepublishOnly && npm publish --dry-run",
     "docs:build": "cd website && npm run build",
     "docs:dev": "cd website && npm run dev",
-    "check": "npm run lint && npm run typecheck && npm run test:coverage",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage",
     "ci": "npm run check && npm run size:limit",
     "perf": "npm run build && node scripts/perf-test.js",
     "prepare": "husky"

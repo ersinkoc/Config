@@ -42,7 +42,7 @@ function setEnv(key: string, value: string): void {
 function waitFor<T>(register: (resolve: (value: T) => void) => void, timeout = 3000): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Timed out waiting for event')), timeout);
-    register(value => {
+    register((value) => {
       clearTimeout(timer);
       resolve(value);
     });
@@ -62,15 +62,23 @@ afterEach(() => {
 
 describe('loading', () => {
   it('merges base, environment, local and explicit files in order', async () => {
-    write('app.config.json', JSON.stringify({ port: 1, db: { host: 'base', port: 5432 }, name: 'base' }));
+    write(
+      'app.config.json',
+      JSON.stringify({ port: 1, db: { host: 'base', port: 5432 }, name: 'base' })
+    );
     write('app.config.production.json', JSON.stringify({ port: 2, db: { host: 'prod' } }));
     write('app.config.local.json', JSON.stringify({ port: 3 }));
     write('extra.json', JSON.stringify({ name: 'extra' }));
 
-    const config = await loadConfig({ name: 'app', cwd: dir, env: 'production', paths: ['extra.json'] });
+    const config = await loadConfig({
+      name: 'app',
+      cwd: dir,
+      env: 'production',
+      paths: ['extra.json'],
+    });
 
     expect(config.toObject()).toEqual({ port: 3, db: { host: 'prod', port: 5432 }, name: 'extra' });
-    expect(config.files().map(file => file.slice(dir.length + 1))).toEqual([
+    expect(config.files().map((file) => file.slice(dir.length + 1))).toEqual([
       'app.config.json',
       'app.config.production.json',
       'app.config.local.json',
@@ -142,7 +150,9 @@ describe('loading', () => {
     parserRegistry.register(parser);
     write('x.boom', 'irrelevant');
     try {
-      await expect(loadConfig({ name: 'app', cwd: dir, paths: ['x.boom'] })).rejects.toThrow(ParseError);
+      await expect(loadConfig({ name: 'app', cwd: dir, paths: ['x.boom'] })).rejects.toThrow(
+        ParseError
+      );
     } finally {
       parserRegistry.unregister('.boom');
     }
@@ -188,9 +198,9 @@ describe('loading', () => {
 
   it('enforces required fields', async () => {
     write('app.config.json', JSON.stringify({ db: {} }));
-    await expect(loadConfig({ name: 'app', cwd: dir, required: ['db.host'] })).rejects.toBeInstanceOf(
-      RequiredFieldError
-    );
+    await expect(
+      loadConfig({ name: 'app', cwd: dir, required: ['db.host'] })
+    ).rejects.toBeInstanceOf(RequiredFieldError);
   });
 
   it('rejects an empty name', () => {
@@ -201,7 +211,11 @@ describe('loading', () => {
     write('app.config.json', JSON.stringify({ list: [1, 2] }));
     write('app.config.local.json', JSON.stringify({ list: [2, 3] }));
 
-    const fromOptions = await loadConfig({ name: 'app', cwd: dir, mergeStrategy: { arrays: 'unique' } });
+    const fromOptions = await loadConfig({
+      name: 'app',
+      cwd: dir,
+      mergeStrategy: { arrays: 'unique' },
+    });
     expect(fromOptions.get('list')).toEqual([1, 2, 3]);
 
     const fromPlugin = await loadConfig({
@@ -215,7 +229,10 @@ describe('loading', () => {
 
 describe('environment variable overrides', () => {
   it('overrides values using the default prefix and coerces to the existing type', async () => {
-    write('my-app.config.json', JSON.stringify({ port: 1, debug: false, db: { host: 'a', maxConnections: 5 } }));
+    write(
+      'my-app.config.json',
+      JSON.stringify({ port: 1, debug: false, db: { host: 'a', maxConnections: 5 } })
+    );
     setEnv('MY_APP_PORT', '8080');
     setEnv('MY_APP_DEBUG', 'yes');
     setEnv('MY_APP_DB__HOST', 'db.internal');
@@ -247,7 +264,12 @@ describe('environment variable overrides', () => {
     setEnv('CUSTOM_DB_HOST', 'b');
     setEnv('APP_DB__HOST', 'c');
 
-    const custom = await loadConfig({ name: 'app', cwd: dir, envPrefix: 'CUSTOM_', envSeparator: '_' });
+    const custom = await loadConfig({
+      name: 'app',
+      cwd: dir,
+      envPrefix: 'CUSTOM_',
+      envSeparator: '_',
+    });
     expect(custom.get('db.host')).toBe('b');
 
     const disabled = await loadConfig({ name: 'app', cwd: dir, envPrefix: false });
@@ -281,7 +303,7 @@ describe('plugins', () => {
       name: 'probe',
       version: '1.0.0',
       install: () => calls.push('install'),
-      onBeforeLoad: options => {
+      onBeforeLoad: (options) => {
         calls.push('beforeLoad');
         return { ...options, defaults: { injected: true } };
       },
@@ -289,7 +311,7 @@ describe('plugins', () => {
         calls.push(`afterParse:${format}`);
         return { ...(data as object), parsed: true };
       },
-      onAfterMerge: config => {
+      onAfterMerge: (config) => {
         calls.push('afterMerge');
         return { ...(config as object), merged: true };
       },
@@ -304,11 +326,23 @@ describe('plugins', () => {
 
   it('keeps data when hooks return undefined and rejects non-object results', async () => {
     write('app.config.json', JSON.stringify({ value: 1 }));
-    const quiet: ConfigPlugin = { name: 'quiet', version: '1', install() {}, onAfterMerge: () => undefined };
+    const quiet: ConfigPlugin = {
+      name: 'quiet',
+      version: '1',
+      install() {},
+      onAfterMerge: () => undefined,
+    };
     expect((await loadConfig({ name: 'app', cwd: dir, plugins: [quiet] })).get('value')).toBe(1);
 
-    const broken: ConfigPlugin = { name: 'broken', version: '1', install() {}, onAfterMerge: () => 42 };
-    await expect(loadConfig({ name: 'app', cwd: dir, plugins: [broken] })).rejects.toBeInstanceOf(PluginError);
+    const broken: ConfigPlugin = {
+      name: 'broken',
+      version: '1',
+      install() {},
+      onAfterMerge: () => 42,
+    };
+    await expect(loadConfig({ name: 'app', cwd: dir, plugins: [broken] })).rejects.toBeInstanceOf(
+      PluginError
+    );
   });
 
   it('propagates plugin failures as PluginError and notifies onError', async () => {
@@ -324,10 +358,14 @@ describe('plugins', () => {
       },
     };
 
-    const error = await loadConfig({ name: 'app', cwd: dir, plugins: [plugin] }).catch((caught: unknown) => caught);
+    const error = await loadConfig({ name: 'app', cwd: dir, plugins: [plugin] }).catch(
+      (caught: unknown) => caught
+    );
 
     expect(error).toBeInstanceOf(PluginError);
-    expect((error as PluginError).message).toContain("Plugin 'failing' failed in onAfterMerge: nope");
+    expect((error as PluginError).message).toContain(
+      "Plugin 'failing' failed in onAfterMerge: nope"
+    );
     expect(onError).toHaveBeenCalled();
   });
 
@@ -353,7 +391,11 @@ describe('plugins', () => {
     }).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(ValidationError);
-    expect((error as ValidationError).errors.map(issue => issue.path).sort()).toEqual(['host', 'mode', 'port']);
+    expect((error as ValidationError).errors.map((issue) => issue.path).sort()).toEqual([
+      'host',
+      'mode',
+      'port',
+    ]);
   });
 
   it('interpolates references and decrypts secrets', async () => {
@@ -496,15 +538,23 @@ describe('API', () => {
 
 describe('watching', () => {
   it('emits one change event per changed path', async () => {
-    const file = write('app.config.json', JSON.stringify({ port: 1, db: { host: 'a', user: 'u' } }));
-    const config = await loadConfig({ name: 'app', cwd: dir, watch: true, watchOptions: { debounce: 20 } });
+    const file = write(
+      'app.config.json',
+      JSON.stringify({ port: 1, db: { host: 'a', user: 'u' } })
+    );
+    const config = await loadConfig({
+      name: 'app',
+      cwd: dir,
+      watch: true,
+      watchOptions: { debounce: 20 },
+    });
     const events: ConfigChangeEvent[] = [];
     const started = vi.fn();
     config.on('watch:start', started);
 
     try {
-      const done = waitFor<void>(resolve => {
-        config.on('change', event => {
+      const done = waitFor<void>((resolve) => {
+        config.on('change', (event) => {
           events.push(event);
           if (events.length === 2) resolve();
         });
@@ -512,7 +562,7 @@ describe('watching', () => {
       writeFileSync(file, JSON.stringify({ port: 2, db: { host: 'b', user: 'u' } }));
       await done;
 
-      expect(events.map(event => [event.path, event.oldValue, event.newValue])).toEqual([
+      expect(events.map((event) => [event.path, event.oldValue, event.newValue])).toEqual([
         ['port', 1, 2],
         ['db.host', 'a', 'b'],
       ]);
@@ -524,20 +574,24 @@ describe('watching', () => {
 
   it('keeps watching after an atomic replace and reports errors', async () => {
     const file = write('app.config.json', JSON.stringify({ port: 1 }));
-    const config = await loadConfig({ name: 'app', cwd: dir, plugins: [watchPlugin({ debounce: 20 })] });
+    const config = await loadConfig({
+      name: 'app',
+      cwd: dir,
+      plugins: [watchPlugin({ debounce: 20 })],
+    });
 
     try {
-      const failed = waitFor<unknown>(resolve => config.on('error', resolve));
+      const failed = waitFor<unknown>((resolve) => config.on('error', resolve));
       writeFileSync(file, '{ broken');
       expect(await failed).toBeInstanceOf(ParseError);
       expect(config.get('port')).toBe(1);
 
-      const changed = waitFor<ConfigChangeEvent>(resolve => config.on('change', resolve));
+      const changed = waitFor<ConfigChangeEvent>((resolve) => config.on('change', resolve));
       const temp = write('tmp.json', JSON.stringify({ port: 3 }));
       renameSync(temp, file);
       expect((await changed).newValue).toBe(3);
 
-      const again = waitFor<ConfigChangeEvent>(resolve => config.on('change', resolve));
+      const again = waitFor<ConfigChangeEvent>((resolve) => config.on('change', resolve));
       writeFileSync(file, JSON.stringify({ port: 4 }));
       expect((await again).newValue).toBe(4);
     } finally {
@@ -554,7 +608,12 @@ describe('watching', () => {
       watch: true,
       watchOptions: { debounce: 20 },
       plugins: [
-        { name: 'observer', version: '1', install() {}, onChange: event => void seen.push(event.path) },
+        {
+          name: 'observer',
+          version: '1',
+          install() {},
+          onChange: (event) => void seen.push(event.path),
+        },
         {
           name: 'faulty',
           version: '1',
@@ -567,7 +626,7 @@ describe('watching', () => {
     });
 
     try {
-      const failed = waitFor<Error>(resolve => config.on('error', resolve));
+      const failed = waitFor<Error>((resolve) => config.on('error', resolve));
       writeFileSync(file, JSON.stringify({ port: 2 }));
       const error = await failed;
       expect(error).toBeInstanceOf(PluginError);
@@ -581,9 +640,14 @@ describe('watching', () => {
   it('warns when an error has no listeners and when async handlers reject', async () => {
     const file = write('app.config.json', JSON.stringify({ port: 1 }));
     const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
-    const config = await loadConfig({ name: 'app', cwd: dir, watch: true, watchOptions: { debounce: 20 } });
+    const config = await loadConfig({
+      name: 'app',
+      cwd: dir,
+      watch: true,
+      watchOptions: { debounce: 20 },
+    });
     try {
-      const warned = waitFor<void>(resolve => {
+      const warned = waitFor<void>((resolve) => {
         warning.mockImplementation(() => resolve());
       });
       writeFileSync(file, '{ broken');
@@ -591,7 +655,7 @@ describe('watching', () => {
       expect(warning).toHaveBeenCalledWith(expect.stringContaining('Unhandled @oxog/config error'));
 
       warning.mockClear();
-      const rejected = waitFor<void>(resolve => {
+      const rejected = waitFor<void>((resolve) => {
         warning.mockImplementation(() => resolve());
       });
       config.on('reload', async () => {

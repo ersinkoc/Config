@@ -57,7 +57,9 @@ export function defaultsPlugin(
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
+  return (
+    value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)
+  );
 }
 
 function fillDefaults(target: Record<string, unknown>, defaults: Record<string, unknown>): void {

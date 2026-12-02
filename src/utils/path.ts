@@ -20,7 +20,12 @@ function readOwn(record: unknown, key: string): unknown {
  */
 export function writeOwn(record: Record<string, unknown>, key: string, value: unknown): void {
   if (key === '__proto__') {
-    Object.defineProperty(record, key, { value, writable: true, enumerable: true, configurable: true });
+    Object.defineProperty(record, key, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
   } else {
     record[key] = value;
   }
@@ -325,7 +330,9 @@ export function getAllPaths(obj: unknown, prefix = ''): string[] {
     if (value !== null && typeof value === 'object') {
       if (Array.isArray(value)) {
         // Check if array contains objects (non-leaf)
-        const hasObjects = value.some(item => item !== null && typeof item === 'object' && !Array.isArray(item));
+        const hasObjects = value.some(
+          (item) => item !== null && typeof item === 'object' && !Array.isArray(item)
+        );
         if (hasObjects) {
           paths.push(...getAllPaths(value, path));
         } else {
@@ -343,7 +350,9 @@ export function getAllPaths(obj: unknown, prefix = ''): string[] {
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
+  return (
+    value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)
+  );
 }
 
 function sameLeaf(a: unknown, b: unknown): boolean {
@@ -351,7 +360,9 @@ function sameLeaf(a: unknown, b: unknown): boolean {
     return a.getTime() === b.getTime();
   }
   if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, index) => diffPaths(item, b[index]).length === 0);
+    return (
+      a.length === b.length && a.every((item, index) => diffPaths(item, b[index]).length === 0)
+    );
   }
   return Object.is(a, b);
 }

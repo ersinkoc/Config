@@ -406,10 +406,7 @@ describe('decryptObject', () => {
 
   it('should handle arrays of objects', () => {
     const obj = {
-      items: [
-        { name: 'Item 1' },
-        { name: 'Item 2' },
-      ],
+      items: [{ name: 'Item 1' }, { name: 'Item 2' }],
     };
     const encrypted = encryptObject(obj, 'password');
     expect(encrypted.items).toBeInstanceOf(Array);

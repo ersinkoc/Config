@@ -19,7 +19,10 @@ import { writeOwn } from './path.js';
  * ```
  */
 export function defaultEnvPrefix(name: string): string {
-  const base = name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  const base = name
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
   return base ? `${base}_` : '';
 }
 
@@ -28,7 +31,9 @@ function normalizeKey(key: string): string {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
+  return (
+    value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)
+  );
 }
 
 function findKey(record: Record<string, unknown>, segment: string): string {
@@ -36,7 +41,7 @@ function findKey(record: Record<string, unknown>, segment: string): string {
     return segment;
   }
   const wanted = normalizeKey(segment);
-  const match = Object.keys(record).find(key => normalizeKey(key) === wanted);
+  const match = Object.keys(record).find((key) => normalizeKey(key) === wanted);
   return match ?? segment.toLowerCase();
 }
 
@@ -82,7 +87,7 @@ export function coerceEnvValue(raw: string, current: unknown, variable = 'value'
       }
       throw coerceError(variable, 'a JSON array');
     }
-    return trimmed === '' ? [] : trimmed.split(',').map(item => item.trim());
+    return trimmed === '' ? [] : trimmed.split(',').map((item) => item.trim());
   }
 
   if (isRecord(current)) {
@@ -99,7 +104,10 @@ export function coerceEnvValue(raw: string, current: unknown, variable = 'value'
   const trimmed = raw.trim();
   if (trimmed === 'true') return true;
   if (trimmed === 'false') return false;
-  if (/^-?(0|[1-9]\d*)(\.\d+)?$/.test(trimmed) && Number.isSafeInteger(Math.trunc(Number(trimmed)))) {
+  if (
+    /^-?(0|[1-9]\d*)(\.\d+)?$/.test(trimmed) &&
+    Number.isSafeInteger(Math.trunc(Number(trimmed)))
+  ) {
     return Number(trimmed);
   }
   return raw;
@@ -130,12 +138,12 @@ export function applyEnvOverrides(
   const applied: string[] = [];
   // Shallow paths first so `APP_DB` and `APP_DB__HOST` compose predictably.
   const variables = Object.keys(env)
-    .filter(key => key.startsWith(prefix) && key.length > prefix.length && env[key] !== undefined)
+    .filter((key) => key.startsWith(prefix) && key.length > prefix.length && env[key] !== undefined)
     .sort((a, b) => a.split(separator).length - b.split(separator).length || a.localeCompare(b));
 
   for (const variable of variables) {
     const segments = variable.slice(prefix.length).split(separator);
-    if (segments.some(segment => segment === '')) {
+    if (segments.some((segment) => segment === '')) {
       continue;
     }
 

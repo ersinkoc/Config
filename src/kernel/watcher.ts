@@ -28,7 +28,11 @@ export class ConfigFileWatcher implements FileWatcher {
    * });
    * ```
    */
-  watch(filePath: string, callback: (event: FileWatchEvent) => void, options: WatchOptions = {}): void {
+  watch(
+    filePath: string,
+    callback: (event: FileWatchEvent) => void,
+    options: WatchOptions = {}
+  ): void {
     // Remove existing watcher if any
     this.unwatch(filePath);
 

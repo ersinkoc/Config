@@ -168,8 +168,10 @@ class INIParser implements ConfigParser {
               value = value.substring(0, hashIndex).trim();
             }
 
-            if ((value.startsWith('"') && value.endsWith('"')) ||
-                (value.startsWith("'") && value.endsWith("'"))) {
+            if (
+              (value.startsWith('"') && value.endsWith('"')) ||
+              (value.startsWith("'") && value.endsWith("'"))
+            ) {
               value = value.substring(1, value.length - 1);
             }
           }
@@ -185,12 +187,7 @@ class INIParser implements ConfigParser {
           currentQuoted = false;
         } else {
           // Invalid line
-          throw new ParseError(
-            `Invalid line: expected key=value pair`,
-            file,
-            lineNum,
-            line.length
-          );
+          throw new ParseError(`Invalid line: expected key=value pair`, file, lineNum, line.length);
         }
       }
 
@@ -204,7 +201,10 @@ class INIParser implements ConfigParser {
       if (error instanceof ParseError) {
         throw error;
       }
-      throw new ParseError(`INI parsing error: ${error instanceof Error ? error.message : String(error)}`, file);
+      throw new ParseError(
+        `INI parsing error: ${error instanceof Error ? error.message : String(error)}`,
+        file
+      );
     }
   }
 
@@ -337,8 +337,15 @@ class INIParser implements ConfigParser {
     if (typeof value === 'string') {
       // Check if string needs quotes
       const str = value;
-      if (str.includes(' ') || str.includes(';') || str.includes('#') || str.includes('=') ||
-          str !== str.trim() || str.startsWith('"') || str.startsWith("'")) {
+      if (
+        str.includes(' ') ||
+        str.includes(';') ||
+        str.includes('#') ||
+        str.includes('=') ||
+        str !== str.trim() ||
+        str.startsWith('"') ||
+        str.startsWith("'")
+      ) {
         // Escape backslashes and quotes and wrap in double quotes
         return `"${str.replace(/["\\]/g, '\\$&')}"`;
       }

@@ -154,5 +154,7 @@ export class EventBus implements EventBus {
 }
 
 function reportHandlerError(event: string, error: unknown): void {
-  process.emitWarning(`Event handler for '${event}' failed: ${error instanceof Error ? error.message : String(error)}`);
+  process.emitWarning(
+    `Event handler for '${event}' failed: ${error instanceof Error ? error.message : String(error)}`
+  );
 }

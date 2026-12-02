@@ -23,10 +23,7 @@ import type { MergeStrategy, MergeStrategyOptions } from '../types.js';
  * selectStrategy('server.plugins', strategies) // 'append'
  * ```
  */
-export function selectStrategy(
-  path: string,
-  strategies?: MergeStrategyOptions
-): MergeStrategy {
+export function selectStrategy(path: string, strategies?: MergeStrategyOptions): MergeStrategy {
   if (!strategies) {
     return 'merge';
   }
@@ -51,10 +48,12 @@ export function selectStrategy(
  * Structural identity of a value for de-duplication (bigint-safe; Dates compare by ISO string).
  */
 function identityKey(value: unknown): string {
-  return JSON.stringify(value, (_key, item: unknown) => {
-    if (typeof item === 'bigint') return `${item}n`;
-    return item;
-  }) ?? String(value);
+  return (
+    JSON.stringify(value, (_key, item: unknown) => {
+      if (typeof item === 'bigint') return `${item}n`;
+      return item;
+    }) ?? String(value)
+  );
 }
 
 /**

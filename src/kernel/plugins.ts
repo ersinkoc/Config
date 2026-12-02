@@ -91,7 +91,10 @@ export class PluginManager implements PluginManager {
   private destroyError(plugin: ConfigPlugin, error: unknown): PluginError {
     const err = error instanceof Error ? error : new Error(String(error));
     plugin.onError?.(err);
-    const wrapped = new PluginError(`Plugin '${plugin.name}' failed in onDestroy: ${err.message}`, plugin.name);
+    const wrapped = new PluginError(
+      `Plugin '${plugin.name}' failed in onDestroy: ${err.message}`,
+      plugin.name
+    );
     (wrapped as Error & { cause?: unknown }).cause = error;
     return wrapped;
   }
@@ -122,7 +125,10 @@ export class PluginManager implements PluginManager {
       for (const depName of plugin.dependencies) {
         const dep = this.plugins.get(depName);
         if (!dep) {
-          throw new PluginError(`Missing dependency '${depName}' for plugin '${plugin.name}'`, plugin.name);
+          throw new PluginError(
+            `Missing dependency '${depName}' for plugin '${plugin.name}'`,
+            plugin.name
+          );
         }
         if (!this.installed.has(depName)) {
           this.use(dep);

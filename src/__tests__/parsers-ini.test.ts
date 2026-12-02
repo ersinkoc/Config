@@ -297,7 +297,7 @@ port=5432
       const obj = {
         with_semicolon: 'value;semicolon',
         with_equals: 'key=value',
-        with_hash: 'value#hash'
+        with_hash: 'value#hash',
       };
       const result = iniParser.stringify(obj);
 
@@ -328,8 +328,8 @@ port=5432
     it('should handle deeply nested objects', () => {
       const obj = {
         database: {
-          primary: { host: 'localhost', port: 5432 }
-        }
+          primary: { host: 'localhost', port: 5432 },
+        },
       };
       const result = iniParser.stringify(obj);
 
@@ -354,7 +354,8 @@ port=5432
 
   describe('regressions', () => {
     it('continues a value on lines indented deeper than its key', () => {
-      const ini = '[app]\ndesc = first line\n    second line\n\tkey = value text\nname = x\n[db]\n  host = h\n  port = 5432';
+      const ini =
+        '[app]\ndesc = first line\n    second line\n\tkey = value text\nname = x\n[db]\n  host = h\n  port = 5432';
       expect(iniParser.parse(ini, 'config.ini')).toEqual({
         app: { desc: 'first line\nsecond line\nkey = value text', name: 'x' },
         db: { host: 'h', port: 5432 },
@@ -362,7 +363,10 @@ port=5432
     });
 
     it('keeps whitespace, quotes and backslashes of quoted values', () => {
-      expect(iniParser.parse('a = " 42 "\nb = "C:\\\\dir\\\\"', 'config.ini')).toEqual({ a: ' 42 ', b: 'C:\\dir\\' });
+      expect(iniParser.parse('a = " 42 "\nb = "C:\\\\dir\\\\"', 'config.ini')).toEqual({
+        a: ' 42 ',
+        b: 'C:\\dir\\',
+      });
       const data = { pad: '  padded  ', tab: '\tx', quoted: '"q"', single: "'s'", end: 'a b\\' };
       expect(iniParser.parse(iniParser.stringify(data), 'config.ini')).toEqual(data);
     });
@@ -376,11 +380,15 @@ port=5432
       expect(({} as Record<string, unknown>).iniPolluted).toBeUndefined();
       expect(({} as Record<string, unknown>).iniNested).toBeUndefined();
       expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
-      expect(Object.getOwnPropertyDescriptor(result, '__proto__')?.value).toEqual({ iniPolluted: true });
+      expect(Object.getOwnPropertyDescriptor(result, '__proto__')?.value).toEqual({
+        iniPolluted: true,
+      });
     });
 
     it('keeps ; and # inside quoted values', () => {
-      expect(iniParser.parse('color = "#fff" ; comment\nsep = \';\' # comment', 'config.ini')).toEqual({
+      expect(
+        iniParser.parse('color = "#fff" ; comment\nsep = \';\' # comment', 'config.ini')
+      ).toEqual({
         color: '#fff',
         sep: ';',
       });

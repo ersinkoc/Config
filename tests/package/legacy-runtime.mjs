@@ -5,11 +5,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const manifest = JSON.parse(await readFile(new URL('./node_modules/@oxog/config/package.json', import.meta.url), 'utf8'));
+const manifest = JSON.parse(
+  await readFile(new URL('./node_modules/@oxog/config/package.json', import.meta.url), 'utf8')
+);
 const require = createRequire(import.meta.url);
 
-for (const [mode, load] of [['ESM', entry => import(entry)], ['CommonJS', async entry => require(entry)]]) {
-  test(`${mode} loads JSON and reports the installed version`, async t => {
+for (const [mode, load] of [
+  ['ESM', (entry) => import(entry)],
+  ['CommonJS', async (entry) => require(entry)],
+]) {
+  test(`${mode} loads JSON and reports the installed version`, async (t) => {
     const { createConfig, loadConfig, VERSION } = await load('@oxog/config');
     const { jsonParserPlugin } = await load('@oxog/config/plugins');
     assert.equal(VERSION, manifest.version);
@@ -23,7 +28,7 @@ for (const [mode, load] of [['ESM', entry => import(entry)], ['CommonJS', async 
     assert.equal(config.get('port'), 8080);
   });
 
-  test(`${mode} plugin errors are instances of the main entry's error classes`, async t => {
+  test(`${mode} plugin errors are instances of the main entry's error classes`, async (t) => {
     const { loadConfig, ConfigError, ValidationError } = await load('@oxog/config');
     const { validationPlugin } = await load('@oxog/config/plugins');
 
@@ -34,13 +39,18 @@ for (const [mode, load] of [['ESM', entry => import(entry)], ['CommonJS', async 
       loadConfig({
         name: 'app',
         cwd,
-        plugins: [validationPlugin({ schema: { properties: { port: { type: 'integer', minimum: 1 } } } })],
+        plugins: [
+          validationPlugin({ schema: { properties: { port: { type: 'integer', minimum: 1 } } } }),
+        ],
       }),
-      error => error instanceof ValidationError && error instanceof ConfigError && error.name === 'ValidationError'
+      (error) =>
+        error instanceof ValidationError &&
+        error instanceof ConfigError &&
+        error.name === 'ValidationError'
     );
   });
 
-  test(`${mode} reads YAML and applies environment overrides`, async t => {
+  test(`${mode} reads YAML and applies environment overrides`, async (t) => {
     const { loadConfig } = await load('@oxog/config');
     const cwd = await mkdtemp(join(tmpdir(), 'config-yaml-'));
     t.after(() => rm(cwd, { recursive: true, force: true }));

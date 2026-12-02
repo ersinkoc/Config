@@ -242,7 +242,7 @@ describe('envParser', () => {
       const obj = {
         WITH_HASH: 'value#hash',
         WITH_EQUALS: 'key=value',
-        WITH_DOLLAR: 'price$100'
+        WITH_DOLLAR: 'price$100',
       };
       const result = envParser.stringify(obj);
 
@@ -310,8 +310,11 @@ describe('envParser', () => {
 
   describe('regressions', () => {
     it('expands earlier file variables first and leaves single-quoted values literal', () => {
-      const env = "LITERAL='$HOME'\nHOST=db.local\nURL=postgres://${HOST}:5432\nESCAPED=\\$HOME\nLATER=$NEXT\nNEXT=n";
-      expect(envParser.parse(env, '.env', { HOME: '/home/u', HOST: 'from-process', NEXT: 'env' })).toEqual({
+      const env =
+        "LITERAL='$HOME'\nHOST=db.local\nURL=postgres://${HOST}:5432\nESCAPED=\\$HOME\nLATER=$NEXT\nNEXT=n";
+      expect(
+        envParser.parse(env, '.env', { HOME: '/home/u', HOST: 'from-process', NEXT: 'env' })
+      ).toEqual({
         LITERAL: '$HOME',
         HOST: 'db.local',
         URL: 'postgres://db.local:5432',
@@ -322,7 +325,8 @@ describe('envParser', () => {
     });
 
     it('reads multi-line quoted values and keeps quoted whitespace', () => {
-      const env = 'KEY="-----BEGIN-----\r\nabc\r\n-----END-----" # pem\r\nPAD="  x  "\r\nOPEN="abc\r\nNEXT="y"';
+      const env =
+        'KEY="-----BEGIN-----\r\nabc\r\n-----END-----" # pem\r\nPAD="  x  "\r\nOPEN="abc\r\nNEXT="y"';
       expect(envParser.parse(env, '.env', {})).toEqual({
         KEY: '-----BEGIN-----\nabc\n-----END-----',
         PAD: '  x  ',
@@ -333,7 +337,11 @@ describe('envParser', () => {
 
     it('drops an inline comment after a quoted value', () => {
       const env = 'HOST="db.local" # primary\nNAME=\'my app\' # label\nCOLOR="#fff"#c';
-      expect(envParser.parse(env, '.env', {})).toEqual({ HOST: 'db.local', NAME: 'my app', COLOR: '#fff' });
+      expect(envParser.parse(env, '.env', {})).toEqual({
+        HOST: 'db.local',
+        NAME: 'my app',
+        COLOR: '#fff',
+      });
     });
 
     it('reads escaped double quotes written by stringify', () => {

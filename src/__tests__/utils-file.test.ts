@@ -197,7 +197,7 @@ describe('findConfigFiles', () => {
 
     const result = findConfigFiles('myapp', '/cwd', 'development');
     // Check that result contains a path ending with the expected filename (cross-platform)
-    expect(result.some(p => p.endsWith('myapp.config.yaml'))).toBe(true);
+    expect(result.some((p) => p.endsWith('myapp.config.yaml'))).toBe(true);
   });
 
   it('should find environment-specific config file', () => {
@@ -207,7 +207,7 @@ describe('findConfigFiles', () => {
     });
 
     const result = findConfigFiles('myapp', '/cwd', 'development');
-    expect(result.some(p => p.endsWith('myapp.config.development.yaml'))).toBe(true);
+    expect(result.some((p) => p.endsWith('myapp.config.development.yaml'))).toBe(true);
   });
 
   it('should find local config file', () => {
@@ -216,7 +216,7 @@ describe('findConfigFiles', () => {
     });
 
     const result = findConfigFiles('myapp', '/cwd', 'development');
-    expect(result.some(p => p.endsWith('myapp.config.local.yaml'))).toBe(true);
+    expect(result.some((p) => p.endsWith('myapp.config.local.yaml'))).toBe(true);
   });
 
   it('should find .env file', () => {
@@ -225,7 +225,7 @@ describe('findConfigFiles', () => {
     });
 
     const result = findConfigFiles('myapp', '/cwd', 'development');
-    expect(result.some(p => p.endsWith('.env'))).toBe(true);
+    expect(result.some((p) => p.endsWith('.env'))).toBe(true);
   });
 
   it('should find app-specific .env file', () => {
@@ -234,7 +234,7 @@ describe('findConfigFiles', () => {
     });
 
     const result = findConfigFiles('myapp', '/cwd', 'development');
-    expect(result.some(p => p.endsWith('.env.myapp'))).toBe(true);
+    expect(result.some((p) => p.endsWith('.env.myapp'))).toBe(true);
   });
 
   it('should find multiple config files', () => {
@@ -253,7 +253,7 @@ describe('findConfigFiles', () => {
     });
 
     const result = findConfigFiles('myapp', '/cwd', 'development', ['.custom']);
-    expect(result.some(p => p.endsWith('myapp.config.custom'))).toBe(true);
+    expect(result.some((p) => p.endsWith('myapp.config.custom'))).toBe(true);
   });
 
   it('should return empty array when no files found', () => {
@@ -430,9 +430,7 @@ describe('ensureDir', () => {
   });
 
   it('should reject when parent directory does not exist', async () => {
-    mockedStat
-      .mockRejectedValueOnce({ code: 'ENOENT' })
-      .mockRejectedValueOnce({ code: 'ENOENT' });
+    mockedStat.mockRejectedValueOnce({ code: 'ENOENT' }).mockRejectedValueOnce({ code: 'ENOENT' });
 
     await expect(ensureDir('/nonexistent/parent/dir')).rejects.toThrow();
   });

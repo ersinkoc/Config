@@ -61,14 +61,14 @@ function analyzeBundle() {
 
   // Group by type
   const types = {
-    JavaScript: results.filter(r => r.file.endsWith('.js') || r.file.endsWith('.cjs')),
-    TypeScript: results.filter(r => r.file.endsWith('.d.ts') || r.file.endsWith('.d.cts')),
+    JavaScript: results.filter((r) => r.file.endsWith('.js') || r.file.endsWith('.cjs')),
+    TypeScript: results.filter((r) => r.file.endsWith('.d.ts') || r.file.endsWith('.d.cts')),
   };
 
   for (const [type, files] of Object.entries(types)) {
     const typeTotal = files.reduce((sum, file) => sum + file.size, 0);
     console.log(`\n   ${type}: ${formatBytes(typeTotal)}`);
-    files.forEach(file => {
+    files.forEach((file) => {
       console.log(`      - ${file.file}: ${file.formatted}`);
     });
   }
@@ -85,7 +85,7 @@ function analyzeBundle() {
     console.log('✅ Bundle size is optimal (< 100KB)');
   }
 
-  if (results.some(r => r.file.includes('index.js') && r.size > 50 * 1024)) {
+  if (results.some((r) => r.file.includes('index.js') && r.size > 50 * 1024)) {
     console.log('\n⚠️  Main bundle exceeds 50KB. Consider:');
     console.log('   - Removing unused code (dead code elimination)');
     console.log('   - Using dynamic imports for heavy features');

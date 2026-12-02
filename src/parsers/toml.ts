@@ -342,7 +342,8 @@ class TomlDocumentParser {
         continue;
       }
       const kind = this.kindOf(value);
-      if (kind === undefined) this.fail(`Key '${path}' is already defined as a non-table value`, at);
+      if (kind === undefined)
+        this.fail(`Key '${path}' is already defined as a non-table value`, at);
       if (kind === 'inline') this.fail(`Cannot extend inline table '${path}'`, at);
       table = value as TomlTable;
     }
@@ -380,7 +381,10 @@ class TomlDocumentParser {
     } else {
       const existing = parent[last];
       if (!Array.isArray(existing) || !this.tableArrays.has(existing)) {
-        this.fail(`Cannot define array of tables [[${formatPath(keys)}]]: key is already defined`, at);
+        this.fail(
+          `Cannot define array of tables [[${formatPath(keys)}]]: key is already defined`,
+          at
+        );
       }
       array = existing;
     }
@@ -422,7 +426,10 @@ class TomlDocumentParser {
         this.fail(`Cannot use dotted key: '${path}' is already defined as a non-table value`, at);
       }
       if (kind !== 'dotted') {
-        this.fail(`Cannot add keys to ${kind === 'inline' ? 'inline ' : ''}table '${path}' using dotted keys`, at);
+        this.fail(
+          `Cannot add keys to ${kind === 'inline' ? 'inline ' : ''}table '${path}' using dotted keys`,
+          at
+        );
       }
       table = existing as TomlTable;
     }
@@ -439,9 +446,13 @@ class TomlDocumentParser {
     const { src } = this;
     switch (src[this.pos]) {
       case '"':
-        return src.startsWith('"""', this.pos) ? this.parseMultilineBasicString() : this.parseBasicString();
+        return src.startsWith('"""', this.pos)
+          ? this.parseMultilineBasicString()
+          : this.parseBasicString();
       case "'":
-        return src.startsWith("'''", this.pos) ? this.parseMultilineLiteralString() : this.parseLiteralString();
+        return src.startsWith("'''", this.pos)
+          ? this.parseMultilineLiteralString()
+          : this.parseLiteralString();
       case '[':
         return this.parseArray();
       case '{':
@@ -458,7 +469,8 @@ class TomlDocumentParser {
   }
 
   private parseKeyword(word: string, value: boolean): boolean {
-    if (!this.src.startsWith(word, this.pos)) this.fail('Invalid value (booleans must be lowercase true/false)');
+    if (!this.src.startsWith(word, this.pos))
+      this.fail('Invalid value (booleans must be lowercase true/false)');
     this.pos += word.length;
     return value;
   }
@@ -472,9 +484,14 @@ class TomlDocumentParser {
     const start = this.pos;
     this.scanToken();
     let token = src.slice(start, this.pos);
-    if (token === '') this.fail(`Unexpected character ${this.describe()} where a value was expected`);
+    if (token === '')
+      this.fail(`Unexpected character ${this.describe()} where a value was expected`);
     // A space may separate the date and time parts of a date-time.
-    if (LOCAL_DATE_RE.test(token) && src[this.pos] === ' ' && /^\d{2}:/.test(src.slice(this.pos + 1, this.pos + 4))) {
+    if (
+      LOCAL_DATE_RE.test(token) &&
+      src[this.pos] === ' ' &&
+      /^\d{2}:/.test(src.slice(this.pos + 1, this.pos + 4))
+    ) {
       this.pos++;
       this.scanToken();
       token = src.slice(start, this.pos);
@@ -585,7 +602,8 @@ class TomlDocumentParser {
         if (ch === ',') {
           this.pos++;
           this.skipWhitespace();
-          if (this.src[this.pos] === '}') this.fail('Trailing comma is not allowed in inline tables');
+          if (this.src[this.pos] === '}')
+            this.fail('Trailing comma is not allowed in inline tables');
           continue;
         }
         if (ch !== '}') {
@@ -648,7 +666,9 @@ class TomlDocumentParser {
 
   private checkStringChar(code: number): void {
     if (isControlChar(code)) {
-      this.fail(`Control character U+${code.toString(16).toUpperCase().padStart(4, '0')} must be escaped`);
+      this.fail(
+        `Control character U+${code.toString(16).toUpperCase().padStart(4, '0')} must be escaped`
+      );
     }
   }
 
@@ -659,7 +679,8 @@ class TomlDocumentParser {
     let out = '';
     for (;;) {
       const code = src.charCodeAt(this.pos);
-      if (this.pos >= src.length || code === 0x0a || code === 0x0d) this.fail('Unterminated string', start);
+      if (this.pos >= src.length || code === 0x0a || code === 0x0d)
+        this.fail('Unterminated string', start);
       if (code === 0x22) {
         this.pos++;
         return out;
@@ -680,7 +701,8 @@ class TomlDocumentParser {
     this.pos++;
     for (;;) {
       const code = src.charCodeAt(this.pos);
-      if (this.pos >= src.length || code === 0x0a || code === 0x0d) this.fail('Unterminated string', start);
+      if (this.pos >= src.length || code === 0x0a || code === 0x0d)
+        this.fail('Unterminated string', start);
       if (code === 0x27) {
         this.pos++;
         return src.slice(start + 1, this.pos - 1);
@@ -788,7 +810,9 @@ class TomlDocumentParser {
 //==============================================================================
 
 function isPlainObject(value: unknown): value is TomlTable {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) && !(value instanceof Date);
+  return (
+    typeof value === 'object' && value !== null && !Array.isArray(value) && !(value instanceof Date)
+  );
 }
 
 function isArrayOfTables(value: unknown): value is TomlTable[] {
@@ -796,7 +820,12 @@ function isArrayOfTables(value: unknown): value is TomlTable[] {
 }
 
 function isOmitted(value: unknown): boolean {
-  return value === undefined || value === null || typeof value === 'function' || typeof value === 'symbol';
+  return (
+    value === undefined ||
+    value === null ||
+    typeof value === 'function' ||
+    typeof value === 'symbol'
+  );
 }
 
 function formatNumber(value: number): string {
@@ -806,7 +835,8 @@ function formatNumber(value: number): string {
   if (Object.is(value, -0)) return '-0.0';
   const text = String(value);
   // Unsafe integers would parse back as bigint; emit them as floats instead.
-  if (Number.isInteger(value) && !Number.isSafeInteger(value) && !text.includes('e')) return `${text}.0`;
+  if (Number.isInteger(value) && !Number.isSafeInteger(value) && !text.includes('e'))
+    return `${text}.0`;
   return text;
 }
 
@@ -870,14 +900,17 @@ class TomlSerializer {
         break;
     }
     if (value instanceof Date) {
-      if (Number.isNaN(value.getTime())) throw new TypeError('Cannot stringify an invalid Date to TOML');
+      if (Number.isNaN(value.getTime()))
+        throw new TypeError('Cannot stringify an invalid Date to TOML');
       return value.toISOString();
     }
     if (Array.isArray(value)) {
       this.enter(value);
       const items = value.map((item) => {
         if (isOmitted(item)) {
-          throw new TypeError(`Cannot stringify ${item === null ? 'null' : typeof item} inside a TOML array`);
+          throw new TypeError(
+            `Cannot stringify ${item === null ? 'null' : typeof item} inside a TOML array`
+          );
         }
         return this.inlineValue(item);
       });

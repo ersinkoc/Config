@@ -36,15 +36,17 @@ describe('ConfigFileWatcher', () => {
       const callback = vi.fn();
       watcher.watch('/path/to/file.txt', callback);
 
-      expect(mockedWatch).toHaveBeenCalledWith('/path/to/file.txt', { persistent: true }, expect.any(Function));
+      expect(mockedWatch).toHaveBeenCalledWith(
+        '/path/to/file.txt',
+        { persistent: true },
+        expect.any(Function)
+      );
     });
 
     it('should replace existing watcher for same file', () => {
       const mockWatcher1 = { close: vi.fn(), on: vi.fn() };
       const mockWatcher2 = { close: vi.fn(), on: vi.fn() };
-      mockedWatch
-        .mockReturnValueOnce(mockWatcher1 as any)
-        .mockReturnValueOnce(mockWatcher2 as any);
+      mockedWatch.mockReturnValueOnce(mockWatcher1 as any).mockReturnValueOnce(mockWatcher2 as any);
 
       const callback = vi.fn();
       watcher.watch('/path/to/file.txt', callback);
@@ -230,7 +232,9 @@ describe('ConfigFileWatcher', () => {
       const callback = vi.fn();
       expect(() => watcher.watch('/invalid/path', callback)).not.toThrow();
 
-      expect(callback).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', path: '/invalid/path' }));
+      expect(callback).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'error', path: '/invalid/path' })
+      );
       consoleSpy.mockRestore();
     });
 
@@ -258,12 +262,8 @@ describe('ConfigFileWatcher', () => {
       if (callback2) callback2('change', 'file2.txt');
 
       setTimeout(() => {
-        expect(userCallback1).toHaveBeenCalledWith(
-          expect.objectContaining({ path: '/file1.txt' })
-        );
-        expect(userCallback2).toHaveBeenCalledWith(
-          expect.objectContaining({ path: '/file2.txt' })
-        );
+        expect(userCallback1).toHaveBeenCalledWith(expect.objectContaining({ path: '/file1.txt' }));
+        expect(userCallback2).toHaveBeenCalledWith(expect.objectContaining({ path: '/file2.txt' }));
         done();
       }, 350);
     });
@@ -309,9 +309,7 @@ describe('ConfigFileWatcher', () => {
       const mockWatcher1 = { close: vi.fn(), on: vi.fn() };
       const mockWatcher2 = { close: vi.fn(), on: vi.fn() };
 
-      mockedWatch
-        .mockReturnValueOnce(mockWatcher1 as any)
-        .mockReturnValueOnce(mockWatcher2 as any);
+      mockedWatch.mockReturnValueOnce(mockWatcher1 as any).mockReturnValueOnce(mockWatcher2 as any);
 
       const callback = vi.fn();
       watcher.watch('/file1.txt', callback);

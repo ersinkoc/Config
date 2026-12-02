@@ -3,13 +3,7 @@
  * Implements AES-256-GCM encryption with PBKDF2 key derivation.
  */
 
-import {
-  randomBytes,
-  scryptSync,
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-} from 'node:crypto';
+import { randomBytes, scryptSync, createCipheriv, createDecipheriv, createHash } from 'node:crypto';
 import type { CipherGCMTypes } from 'node:crypto';
 
 /**
@@ -173,7 +167,10 @@ export function encrypt(
     // Add marker
     return `${opts.marker}${encoded}`;
   } catch (error) {
-    throw new Error(`Encryption failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    throw new Error(
+      `Encryption failed: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
+    );
   }
 }
 
@@ -212,9 +209,8 @@ export function decrypt(
     const encoded = encryptedData.slice(opts.marker.length);
 
     // Decode (get back the colon-separated hex string)
-    const hexData = opts.encoding === 'base64'
-      ? Buffer.from(encoded, 'base64').toString('utf8')
-      : encoded; // Already in colon-separated hex format
+    const hexData =
+      opts.encoding === 'base64' ? Buffer.from(encoded, 'base64').toString('utf8') : encoded; // Already in colon-separated hex format
 
     // Split: salt:iv:tag:encrypted
     const parts = hexData.split(':');
@@ -243,7 +239,10 @@ export function decrypt(
 
     return part1 + part2;
   } catch (error) {
-    throw new Error(`Decryption failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    throw new Error(
+      `Decryption failed: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
+    );
   }
 }
 

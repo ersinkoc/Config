@@ -16,7 +16,8 @@ import { ConfigError, EncryptionError, ValidationError } from '../errors.js';
 import { encrypt } from '../utils/crypto.js';
 import type { ConfigKernel } from '../types.js';
 
-const fakeKernel = () => ({ context: { name: 'app', env: 'test', config: {} } }) as unknown as ConfigKernel;
+const fakeKernel = () =>
+  ({ context: { name: 'app', env: 'test', config: {} } }) as unknown as ConfigKernel;
 
 describe('defaultEnvPrefix', () => {
   it('upper-cases and normalizes the name', () => {
@@ -132,14 +133,16 @@ describe('validationPlugin', () => {
     const schema: ValidationSchema = {
       type: 'object',
       required: ['db'],
-      properties: { db: { type: 'object', required: ['host'], properties: { port: { type: 'integer' } } } },
+      properties: {
+        db: { type: 'object', required: ['host'], properties: { port: { type: 'integer' } } },
+      },
       additionalProperties: false,
     };
-    expect(run(schema, { db: { port: 'x' }, extra: 1 }).map(issue => issue.path).sort()).toEqual([
-      'db.host',
-      'db.port',
-      'extra',
-    ]);
+    expect(
+      run(schema, { db: { port: 'x' }, extra: 1 })
+        .map((issue) => issue.path)
+        .sort()
+    ).toEqual(['db.host', 'db.port', 'extra']);
     expect(run({ additionalProperties: { type: 'string' } }, { a: 1 })[0]!.path).toBe('a');
     expect(run({ additionalProperties: true }, { a: 1 })).toHaveLength(0);
   });
@@ -157,7 +160,11 @@ describe('validationPlugin', () => {
       schema: {
         type: 'object',
         properties: {
-          pool: { type: 'object', default: {}, properties: { size: { type: 'integer', default: 10 } } },
+          pool: {
+            type: 'object',
+            default: {},
+            properties: { size: { type: 'integer', default: 10 } },
+          },
         },
       },
     });
@@ -179,8 +186,11 @@ describe('validationPlugin', () => {
 });
 
 describe('interpolationPlugin', () => {
-  const resolve = (data: Record<string, unknown>, env: Record<string, string> = {}, allowEnv = true) =>
-    interpolationPlugin({ env, allowEnv }).onAfterMerge!(data) as Record<string, unknown>;
+  const resolve = (
+    data: Record<string, unknown>,
+    env: Record<string, string> = {},
+    allowEnv = true
+  ) => interpolationPlugin({ env, allowEnv }).onAfterMerge!(data) as Record<string, unknown>;
 
   it('resolves references, nested chains, arrays and objects', () => {
     expect(
@@ -205,7 +215,12 @@ describe('interpolationPlugin', () => {
   });
 
   it('reads environment variables with fallbacks', () => {
-    expect(resolve({ a: '${env:HOME}', b: '${env:MISSING:-dflt}', c: '${env:EMPTY:-x}' }, { HOME: '/h', EMPTY: '' })).toEqual({
+    expect(
+      resolve(
+        { a: '${env:HOME}', b: '${env:MISSING:-dflt}', c: '${env:EMPTY:-x}' },
+        { HOME: '/h', EMPTY: '' }
+      )
+    ).toEqual({
       a: '/h',
       b: 'dflt',
       c: 'x',
@@ -216,13 +231,17 @@ describe('interpolationPlugin', () => {
     expect(() => resolve({ a: '${missing}' })).toThrow("Unresolved reference 'missing'");
     expect(() => resolve({ a: '${}' })).toThrow('Empty reference');
     expect(() => resolve({ a: '${b}', b: '${a}' })).toThrow('Circular reference');
-    expect(() => resolve({ a: '${env:HOME}' }, {}, false)).toThrow('Environment references are disabled');
+    expect(() => resolve({ a: '${env:HOME}' }, {}, false)).toThrow(
+      'Environment references are disabled'
+    );
   });
 
   it('uses process.env by default', () => {
     process.env.OXOG_INTERPOLATION_TEST = 'yes';
     try {
-      expect(interpolationPlugin().onAfterMerge!({ a: '${env:OXOG_INTERPOLATION_TEST}' })).toEqual({ a: 'yes' });
+      expect(interpolationPlugin().onAfterMerge!({ a: '${env:OXOG_INTERPOLATION_TEST}' })).toEqual({
+        a: 'yes',
+      });
     } finally {
       delete process.env.OXOG_INTERPOLATION_TEST;
     }
@@ -233,7 +252,12 @@ describe('encryptionPlugin', () => {
   it('decrypts nested values and arrays and leaves other values alone', () => {
     const plugin = encryptionPlugin({ key: 'k' });
     expect(
-      plugin.onAfterMerge!({ a: encrypt('1', 'k'), b: [encrypt('2', 'k'), 3], c: { d: 'plain', e: null }, f: new Date(0) })
+      plugin.onAfterMerge!({
+        a: encrypt('1', 'k'),
+        b: [encrypt('2', 'k'), 3],
+        c: { d: 'plain', e: null },
+        f: new Date(0),
+      })
     ).toEqual({ a: '1', b: ['2', 3], c: { d: 'plain', e: null }, f: new Date(0) });
   });
 
@@ -249,7 +273,9 @@ describe('encryptionPlugin', () => {
   });
 
   it('names the failing path', () => {
-    expect(() => encryptionPlugin({ key: 'k' }).onAfterMerge!({ list: ['ENC:garbage'] })).toThrow("'list[0]'");
+    expect(() => encryptionPlugin({ key: 'k' }).onAfterMerge!({ list: ['ENC:garbage'] })).toThrow(
+      "'list[0]'"
+    );
     expect(() => encryptionPlugin({ key: 'k' }).onAfterMerge!('ENC:garbage')).toThrow("'<root>'");
   });
 });
@@ -265,8 +291,13 @@ describe('other plugins', () => {
   it('defaultsPlugin fills nested defaults without overriding values', () => {
     const plugin = defaultsPlugin({ db: { host: 'h', port: 1 }, list: [1] }, ['db.host']);
     plugin.install(fakeKernel());
-    expect(plugin.onAfterMerge!({ db: { port: 2 } })).toEqual({ db: { host: 'h', port: 2 }, list: [1] });
+    expect(plugin.onAfterMerge!({ db: { port: 2 } })).toEqual({
+      db: { host: 'h', port: 2 },
+      list: [1],
+    });
     expect(() => plugin.onAfterMerge!({ db: 'url' })).toThrow('Required field missing: db.host');
-    expect(defaultsPlugin({ db: { host: 'h' } }).onAfterMerge!({ db: 'url' })).toEqual({ db: 'url' });
+    expect(defaultsPlugin({ db: { host: 'h' } }).onAfterMerge!({ db: 'url' })).toEqual({
+      db: 'url',
+    });
   });
 });

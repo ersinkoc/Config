@@ -50,7 +50,11 @@ export function encryptionPlugin(options: EncryptionPluginOptions = {}): ConfigP
     if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
       const result: Record<string, unknown> = {};
       for (const [childKey, child] of Object.entries(value)) {
-        writeOwn(result, childKey, decryptValue(child, path ? `${path}.${childKey}` : childKey, key));
+        writeOwn(
+          result,
+          childKey,
+          decryptValue(child, path ? `${path}.${childKey}` : childKey, key)
+        );
       }
       return result;
     }

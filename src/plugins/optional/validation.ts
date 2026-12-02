@@ -109,7 +109,7 @@ export function validationPlugin(options: ValidationOptions): ConfigPlugin {
       if (errors.length > 0) {
         const summary = errors
           .slice(0, 5)
-          .map(issue => `${issue.path || '<root>'}: ${issue.message}`)
+          .map((issue) => `${issue.path || '<root>'}: ${issue.message}`)
           .join('; ');
         const more = errors.length > 5 ? `; and ${errors.length - 5} more` : '';
         throw new ValidationError(`Configuration validation failed: ${summary}${more}`, errors);
@@ -121,7 +121,9 @@ export function validationPlugin(options: ValidationOptions): ConfigPlugin {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
+  return (
+    value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)
+  );
 }
 
 function applyDefaults(data: unknown, schema: ValidationSchema): void {
@@ -166,23 +168,26 @@ function isEqual(a: unknown, b: unknown): boolean {
   }
   if (isRecord(a) && isRecord(b)) {
     const keys = Object.keys(a);
-    return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && isEqual(a[key], b[key]));
+    return (
+      keys.length === Object.keys(b).length &&
+      keys.every((key) => Object.hasOwn(b, key) && isEqual(a[key], b[key]))
+    );
   }
   return false;
 }
 
 const FORMATS: Record<string, (value: string) => boolean> = {
-  email: value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
-  uri: value => /^[a-z][a-z0-9+.-]*:/i.test(value) && URL.canParse(value),
-  url: value => /^[a-z][a-z0-9+.-]*:/i.test(value) && URL.canParse(value),
-  hostname: value =>
+  email: (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+  uri: (value) => /^[a-z][a-z0-9+.-]*:/i.test(value) && URL.canParse(value),
+  url: (value) => /^[a-z][a-z0-9+.-]*:/i.test(value) && URL.canParse(value),
+  hostname: (value) =>
     value.length <= 253 &&
-    value.split('.').every(label => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)),
-  ipv4: value =>
+    value.split('.').every((label) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)),
+  ipv4: (value) =>
     /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(value) &&
-    value.split('.').every(part => Number(part) <= 255 && String(Number(part)) === part),
-  port: value => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535,
-  'date-time': value =>
+    value.split('.').every((part) => Number(part) <= 255 && String(Number(part)) === part),
+  port: (value) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535,
+  'date-time': (value) =>
     /^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$/.test(value) &&
     !Number.isNaN(Date.parse(value)),
 };
@@ -194,7 +199,11 @@ function describeValue(value: unknown): string {
 /**
  * Validates data against a schema, returning every issue found.
  */
-export function validateSchema(data: unknown, schema: ValidationSchema, path = ''): ValidationIssue[] {
+export function validateSchema(
+  data: unknown,
+  schema: ValidationSchema,
+  path = ''
+): ValidationIssue[] {
   const errors: ValidationIssue[] = [];
   const issue = (message: string, expected?: string, at = path): void => {
     errors.push({ path: at, message, expected, actual: data });
@@ -202,7 +211,7 @@ export function validateSchema(data: unknown, schema: ValidationSchema, path = '
 
   if (schema.type !== undefined) {
     const types = Array.isArray(schema.type) ? schema.type : [schema.type];
-    if (!types.some(type => matchesType(data, type))) {
+    if (!types.some((type) => matchesType(data, type))) {
       const expected = types.join(' | ');
       errors.push({
         path,
@@ -214,8 +223,11 @@ export function validateSchema(data: unknown, schema: ValidationSchema, path = '
     }
   }
 
-  if (schema.enum !== undefined && !schema.enum.some(option => isEqual(option, data))) {
-    issue(`Must be one of: ${schema.enum.map(option => JSON.stringify(option)).join(', ')}`, 'enum');
+  if (schema.enum !== undefined && !schema.enum.some((option) => isEqual(option, data))) {
+    issue(
+      `Must be one of: ${schema.enum.map((option) => JSON.stringify(option)).join(', ')}`,
+      'enum'
+    );
   }
 
   if (schema.const !== undefined && !isEqual(schema.const, data)) {
@@ -267,7 +279,10 @@ export function validateSchema(data: unknown, schema: ValidationSchema, path = '
     if (schema.maxItems !== undefined && data.length > schema.maxItems) {
       issue(`Must have at most ${schema.maxItems} items`, `maxItems ${schema.maxItems}`);
     }
-    if (schema.uniqueItems && data.some((item, index) => data.findIndex(other => isEqual(other, item)) !== index)) {
+    if (
+      schema.uniqueItems &&
+      data.some((item, index) => data.findIndex((other) => isEqual(other, item)) !== index)
+    ) {
       issue('Items must be unique', 'unique items');
     }
     if (schema.items) {
@@ -322,12 +337,17 @@ export function validateSchema(data: unknown, schema: ValidationSchema, path = '
     }
   }
 
-  if (schema.anyOf && !schema.anyOf.some(subschema => validateSchema(data, subschema, path).length === 0)) {
+  if (
+    schema.anyOf &&
+    !schema.anyOf.some((subschema) => validateSchema(data, subschema, path).length === 0)
+  ) {
     issue('Must match at least one schema in anyOf', 'anyOf');
   }
 
   if (schema.oneOf) {
-    const matches = schema.oneOf.filter(subschema => validateSchema(data, subschema, path).length === 0).length;
+    const matches = schema.oneOf.filter(
+      (subschema) => validateSchema(data, subschema, path).length === 0
+    ).length;
     if (matches !== 1) {
       issue(`Must match exactly one schema in oneOf (matched ${matches})`, 'oneOf');
     }

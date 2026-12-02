@@ -25,9 +25,51 @@ function random(seed: number): Random {
 }
 
 const PIECES = [
-  ';', '#', '"', "'", '=', ' ', '  ', '\t', '\n', '\\', '$', '$HOME', '${X}', '${X:-d}',
-  ' # c', ' ; c', ':', ': ', '- ', '[', ']', '{', '}', ',', '&', '*', '!', '|', '>', '%', '@', '`',
-  'a', 'x y', 'ü', 'Ω', '日本', '😀', ' ', 'true', 'null', '~', '0x1', '1e3', '.5',
+  ';',
+  '#',
+  '"',
+  "'",
+  '=',
+  ' ',
+  '  ',
+  '\t',
+  '\n',
+  '\\',
+  '$',
+  '$HOME',
+  '${X}',
+  '${X:-d}',
+  ' # c',
+  ' ; c',
+  ':',
+  ': ',
+  '- ',
+  '[',
+  ']',
+  '{',
+  '}',
+  ',',
+  '&',
+  '*',
+  '!',
+  '|',
+  '>',
+  '%',
+  '@',
+  '`',
+  'a',
+  'x y',
+  'ü',
+  'Ω',
+  '日本',
+  '😀',
+  ' ',
+  'true',
+  'null',
+  '~',
+  '0x1',
+  '1e3',
+  '.5',
 ];
 
 /** Strings the INI and .env parsers coerce to numbers/booleans by design. */
@@ -67,7 +109,8 @@ function tree(
   const count = Math.floor(rand() * 5);
   for (let i = 0; i < count; i++) {
     const name = `${key(rand)}${i}`;
-    result[name] = depth < maxDepth && rand() < 0.3 ? tree(rand, depth + 1, leaf, key, maxDepth) : leaf(rand);
+    result[name] =
+      depth < maxDepth && rand() < 0.3 ? tree(rand, depth + 1, leaf, key, maxDepth) : leaf(rand);
   }
   return result;
 }
@@ -85,24 +128,25 @@ function checkRoundTrip(
 }
 
 const anything = (): boolean => true;
-const sectionKey = (rand: Random): string => `k${text(rand, piece => /^[a-züΩ日本😀-]+$/u.test(piece))}`;
+const sectionKey = (rand: Random): string =>
+  `k${text(rand, (piece) => /^[a-züΩ日本😀-]+$/u.test(piece))}`;
 
 describe('parse(stringify(x)) round-trip', () => {
   it('INI: nested sections, comment characters, quotes, padding and unicode', () => {
     // INI has no representation for arrays or for newlines inside a value.
     const allow = (piece: string): boolean => !piece.includes('\n') && piece !== ' ';
     checkRoundTrip(
-      content => iniParser.parse(content, 'config.ini'),
-      data => iniParser.stringify(data),
-      rand => tree(rand, 0, r => scalar(r, allow, false), sectionKey, 3)
+      (content) => iniParser.parse(content, 'config.ini'),
+      (data) => iniParser.stringify(data),
+      (rand) => tree(rand, 0, (r) => scalar(r, allow, false), sectionKey, 3)
     );
   });
 
   it('.env: flat keys with quotes, $ references, backslashes, newlines and padding', () => {
     checkRoundTrip(
-      content => envParser.parse(content, '.env', { HOME: '/home/user', X: 'x' }),
-      data => envParser.stringify(data),
-      rand => {
+      (content) => envParser.parse(content, '.env', { HOME: '/home/user', X: 'x' }),
+      (data) => envParser.stringify(data),
+      (rand) => {
         const result: Record<string, unknown> = {};
         const count = Math.floor(rand() * 6);
         for (let i = 0; i < count; i++) result[`KEY_${i}`] = scalar(rand, anything, false);
@@ -113,9 +157,27 @@ describe('parse(stringify(x)) round-trip', () => {
 
   it('JSON, YAML and TOML: nested objects, arrays and arbitrary keys', () => {
     const generate = (rand: Random): Record<string, unknown> =>
-      tree(rand, 0, r => scalar(r, anything, true), r => text(r, anything), 3);
-    checkRoundTrip(content => jsonParser.parse(content, 'config.json'), data => jsonParser.stringify(data), generate);
-    checkRoundTrip(content => yamlParser.parse(content, 'config.yaml'), data => yamlParser.stringify(data), generate);
-    checkRoundTrip(content => tomlParser.parse(content, 'config.toml'), data => tomlParser.stringify(data), generate);
+      tree(
+        rand,
+        0,
+        (r) => scalar(r, anything, true),
+        (r) => text(r, anything),
+        3
+      );
+    checkRoundTrip(
+      (content) => jsonParser.parse(content, 'config.json'),
+      (data) => jsonParser.stringify(data),
+      generate
+    );
+    checkRoundTrip(
+      (content) => yamlParser.parse(content, 'config.yaml'),
+      (data) => yamlParser.stringify(data),
+      generate
+    );
+    checkRoundTrip(
+      (content) => tomlParser.parse(content, 'config.toml'),
+      (data) => tomlParser.stringify(data),
+      generate
+    );
   });
 });

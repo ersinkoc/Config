@@ -293,31 +293,19 @@ describe('mergeConfigs', () => {
   });
 
   it('should merge multiple configs', () => {
-    const configs = [
-      { a: 1 },
-      { b: 2 },
-      { a: 10, c: 3 },
-    ];
+    const configs = [{ a: 1 }, { b: 2 }, { a: 10, c: 3 }];
     const result = mergeConfigs(configs);
     expect(result).toEqual({ a: 10, b: 2, c: 3 });
   });
 
   it('should apply strategies to merge', () => {
-    const configs = [
-      { items: [1] },
-      { items: [2] },
-      { items: [3] },
-    ];
+    const configs = [{ items: [1] }, { items: [2] }, { items: [3] }];
     const appendResult = mergeConfigs(configs, { arrays: 'append' });
     expect(appendResult.items).toEqual([1, 2, 3]);
   });
 
   it('should handle deep nested configs', () => {
-    const configs = [
-      { a: { b: { c: 1 } } },
-      { a: { b: { d: 2 } } },
-      { a: { e: 3 } },
-    ];
+    const configs = [{ a: { b: { c: 1 } } }, { a: { b: { d: 2 } } }, { a: { e: 3 } }];
     const result = mergeConfigs(configs);
     expect(result.a.b).toEqual({ c: 1, d: 2 });
     expect(result.a.e).toBe(3);
@@ -331,7 +319,7 @@ describe('mergeConfigs', () => {
     const result = mergeConfigs(configs, {
       default: 'merge',
       arrays: 'append',
-      paths: { 'items': 'replace' },
+      paths: { items: 'replace' },
     });
     expect(result.items).toEqual([3, 4]);
     expect(result.other.value).toBe(2);
@@ -350,11 +338,7 @@ describe('mergeConfigs', () => {
   });
 
   it('should process configs in order', () => {
-    const configs = [
-      { value: 1 },
-      { value: 2 },
-      { value: 3 },
-    ];
+    const configs = [{ value: 1 }, { value: 2 }, { value: 3 }];
     const result = mergeConfigs(configs);
     expect(result.value).toBe(3);
   });
@@ -410,8 +394,8 @@ describe('merge', () => {
     };
     const result = merge(target, source, {
       paths: {
-        'arr1': 'append',
-        'arr2': 'replace',
+        arr1: 'append',
+        arr2: 'replace',
       },
     });
     expect(result.arr1).toEqual([1, 2]);

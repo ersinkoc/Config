@@ -51,20 +51,34 @@ describe('a lone .env is not a configuration file (2.0.1)', () => {
 describe('createConfig() runs plugin hooks (2.0.1)', () => {
   it('interpolation resolves ${env:...} and ${path} references', () => {
     process.env.OXOG_REGRESSION_HOME = '/home/test';
-    const config = createConfig({ home: '${env:OXOG_REGRESSION_HOME}', a: 1, b: '${a}' }, [interpolationPlugin()]);
+    const config = createConfig({ home: '${env:OXOG_REGRESSION_HOME}', a: 1, b: '${a}' }, [
+      interpolationPlugin(),
+    ]);
     expect(config.toObject()).toEqual({ home: '/home/test', a: 1, b: 1 });
   });
 
   it('validation rejects invalid data', () => {
-    const plugin = validationPlugin({ schema: { type: 'object', properties: { port: { type: 'number' } } } });
+    const plugin = validationPlugin({
+      schema: { type: 'object', properties: { port: { type: 'number' } } },
+    });
     expect(() => createConfig({ port: 'x' }, [plugin])).toThrow(ValidationError);
     expect(createConfig({ port: 1 }, [plugin]).get('port')).toBe(1);
   });
 
   it('a hook may return nothing, or must return an object', () => {
-    const noop: ConfigPlugin = { name: 'noop', version: '1.0.0', install() {}, onAfterMerge: () => undefined };
+    const noop: ConfigPlugin = {
+      name: 'noop',
+      version: '1.0.0',
+      install() {},
+      onAfterMerge: () => undefined,
+    };
     expect(createConfig({ a: 1 }, [noop]).get('a')).toBe(1);
-    const bad: ConfigPlugin = { name: 'bad', version: '1.0.0', install() {}, onAfterMerge: () => 'nope' };
+    const bad: ConfigPlugin = {
+      name: 'bad',
+      version: '1.0.0',
+      install() {},
+      onAfterMerge: () => 'nope',
+    };
     expect(() => createConfig({ a: 1 }, [bad])).toThrow(/must return an object/);
   });
 
@@ -89,7 +103,13 @@ describe('createConfig() runs plugin hooks (2.0.1)', () => {
 
 describe('onDestroy is called (2.0.1)', () => {
   function tracked(name: string, calls: string[], extra: Partial<ConfigPlugin> = {}): ConfigPlugin {
-    return { name, version: '1.0.0', install() {}, onDestroy: () => void calls.push(name), ...extra };
+    return {
+      name,
+      version: '1.0.0',
+      install() {},
+      onDestroy: () => void calls.push(name),
+      ...extra,
+    };
   }
 
   it('config.destroy() calls onDestroy in reverse install order and removes the plugins', async () => {
@@ -105,12 +125,21 @@ describe('onDestroy is called (2.0.1)', () => {
     writeFileSync(join(dir, 'w.config.json'), '{"a":1}');
     const calls: string[] = [];
     const plugin = tracked('slow', calls, {
-      onDestroy: () => new Promise<void>(resolve => setTimeout(() => {
-        calls.push('slow');
-        resolve();
-      }, 5)),
+      onDestroy: () =>
+        new Promise<void>((resolve) =>
+          setTimeout(() => {
+            calls.push('slow');
+            resolve();
+          }, 5)
+        ),
     });
-    const config = await loadConfig({ name: 'w', cwd: dir, envPrefix: false, plugins: [plugin], watch: true });
+    const config = await loadConfig({
+      name: 'w',
+      cwd: dir,
+      envPrefix: false,
+      plugins: [plugin],
+      watch: true,
+    });
     const stopped: string[] = [];
     config.on('watch:stop', () => stopped.push('stop'));
     await config.destroy();
@@ -125,12 +154,12 @@ describe('onDestroy is called (2.0.1)', () => {
       onDestroy: () => {
         throw new Error('boom');
       },
-      onError: error => void errors.push(error),
+      onError: (error) => void errors.push(error),
     });
     const config = createConfig({ a: 1 }, [tracked('ok', calls), failing]);
     await expect(config.destroy()).rejects.toThrow(/failed in onDestroy: boom/);
     expect(calls).toEqual(['ok']);
-    expect(errors.map(error => error.message)).toEqual(['boom']);
+    expect(errors.map((error) => error.message)).toEqual(['boom']);
     expect(config.plugins()).toEqual([]);
   });
 
@@ -142,7 +171,7 @@ describe('onDestroy is called (2.0.1)', () => {
     kernel.plugins.use(
       tracked('rejects', calls, {
         onDestroy: () => Promise.reject(new Error('later')),
-        onError: error => void errors.push(error.message),
+        onError: (error) => void errors.push(error.message),
       })
     );
     kernel.plugins.use(
@@ -160,7 +189,7 @@ describe('onDestroy is called (2.0.1)', () => {
     expect(() => kernel.plugins.unregister('throws')).toThrow(PluginError);
     kernel.plugins.unregister('registered-only');
     kernel.plugins.unregister('missing');
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(calls).toEqual(['sync']);
     expect(errors).toEqual(['later']);

@@ -54,7 +54,9 @@ describe('yamlParser', () => {
     });
 
     it('supports keys containing spaces and quoted keys', () => {
-      expect(parse('my key: 1\n"quoted: key": 2\n\'single # key\': 3\n"esc\\"aped": 4\n\'it\'\'s\': 5\n')).toEqual({
+      expect(
+        parse("my key: 1\n\"quoted: key\": 2\n'single # key': 3\n\"esc\\\"aped\": 4\n'it''s': 5\n")
+      ).toEqual({
         'my key': 1,
         'quoted: key': 2,
         'single # key': 3,
@@ -78,7 +80,9 @@ describe('yamlParser', () => {
     });
 
     it('accepts values containing colons that are not indicators', () => {
-      expect(parse('url: http://localhost:3000/path\nimage: nginx:latest\ntime: 12:30\nkey:value: x\n')).toEqual({
+      expect(
+        parse('url: http://localhost:3000/path\nimage: nginx:latest\ntime: 12:30\nkey:value: x\n')
+      ).toEqual({
         url: 'http://localhost:3000/path',
         image: 'nginx:latest',
         time: '12:30',
@@ -116,7 +120,11 @@ describe('yamlParser', () => {
     });
 
     it('allows sequences at the same indentation as their key', () => {
-      expect(parse('a:\n- 1\n- 2\nb:\n- x: 1\n  y: 2\nc: 3\n')).toEqual({ a: [1, 2], b: [{ x: 1, y: 2 }], c: 3 });
+      expect(parse('a:\n- 1\n- 2\nb:\n- x: 1\n  y: 2\nc: 3\n')).toEqual({
+        a: [1, 2],
+        b: [{ x: 1, y: 2 }],
+        c: 3,
+      });
     });
 
     it('allows same-indent sequences inside compact mappings', () => {
@@ -133,7 +141,11 @@ describe('yamlParser', () => {
     });
 
     it('parses entries whose content starts on the next line', () => {
-      expect(parse('-\n  a: 1\n  b: 2\n-\n  - x\n-\n  plain\n')).toEqual([{ a: 1, b: 2 }, ['x'], 'plain']);
+      expect(parse('-\n  a: 1\n  b: 2\n-\n  - x\n-\n  plain\n')).toEqual([
+        { a: 1, b: 2 },
+        ['x'],
+        'plain',
+      ]);
     });
 
     it('supports tabs as separators after the dash', () => {
@@ -155,12 +167,14 @@ describe('yamlParser', () => {
     });
 
     it('parses multi-line flow collections with comments and trailing commas', () => {
-      const src = 'list: [\n  one,   # first\n  two,\n  # standalone\n  three,\n]\nmap: {\n  a: 1,\n  b: 2,\n}\n';
+      const src =
+        'list: [\n  one,   # first\n  two,\n  # standalone\n  three,\n]\nmap: {\n  a: 1,\n  b: 2,\n}\n';
       expect(parse(src)).toEqual({ list: ['one', 'two', 'three'], map: { a: 1, b: 2 } });
     });
 
     it('parses JSON documents', () => {
-      const json = '{"name": "app", "port": 8080, "debug": false, "tags": ["a", "b"], "nested": {"x": null, "y": -1.5e2}}';
+      const json =
+        '{"name": "app", "port": 8080, "debug": false, "tags": ["a", "b"], "nested": {"x": null, "y": -1.5e2}}';
       expect(parse(json)).toEqual(JSON.parse(json));
       expect(parse('{"a":1,"b":"\\/x"}')).toEqual({ a: 1, b: '/x' });
     });
@@ -183,7 +197,7 @@ describe('yamlParser', () => {
     });
 
     it('supports quoted scalars and plain scalars with spaces', () => {
-      expect(parse("[hello world, 'x, y', \"z]\"]")).toEqual(['hello world', 'x, y', 'z]']);
+      expect(parse('[hello world, \'x, y\', "z]"]')).toEqual(['hello world', 'x, y', 'z]']);
     });
 
     it('rejects malformed flow collections', () => {
@@ -259,13 +273,22 @@ describe('yamlParser', () => {
     });
 
     it('never resolves quoted scalars', () => {
-      expect(parse('a: "true"\nb: \'123\'\nc: "~"\nd: ""\ne: \'\'')).toEqual({ a: 'true', b: '123', c: '~', d: '', e: '' });
+      expect(parse('a: "true"\nb: \'123\'\nc: "~"\nd: ""\ne: \'\'')).toEqual({
+        a: 'true',
+        b: '123',
+        c: '~',
+        d: '',
+        e: '',
+      });
     });
   });
 
   describe('plain scalars', () => {
     it('folds multi-line plain scalars', () => {
-      expect(parse('key: this is\n  a long\n\n  value\nnext: 1\n')).toEqual({ key: 'this is a long\nvalue', next: 1 });
+      expect(parse('key: this is\n  a long\n\n  value\nnext: 1\n')).toEqual({
+        key: 'this is a long\nvalue',
+        next: 1,
+      });
       expect(parse('- one\n  two\n- three\n')).toEqual(['one two', 'three']);
       expect(parse('plain\n  multi\n\n\n  line\n')).toBe('plain multi\n\nline');
     });
@@ -288,7 +311,11 @@ describe('yamlParser', () => {
     });
 
     it('handles comments', () => {
-      expect(parse('a: value # comment\nb: value#not-comment\nc: "quoted # not comment" # comment\nd: \'#\'\n')).toEqual({
+      expect(
+        parse(
+          'a: value # comment\nb: value#not-comment\nc: "quoted # not comment" # comment\nd: \'#\'\n'
+        )
+      ).toEqual({
         a: 'value',
         b: 'value#not-comment',
         c: 'quoted # not comment',
@@ -356,7 +383,11 @@ describe('yamlParser', () => {
     });
 
     it('allows a quoted mapping key with escapes in a sequence', () => {
-      expect(parse('- "a\\"b": 1\n- \'c\'\'d\': 2\n- "spaced"  : 3\n')).toEqual([{ 'a"b': 1 }, { "c'd": 2 }, { spaced: 3 }]);
+      expect(parse('- "a\\"b": 1\n- \'c\'\'d\': 2\n- "spaced"  : 3\n')).toEqual([
+        { 'a"b': 1 },
+        { "c'd": 2 },
+        { spaced: 3 },
+      ]);
     });
 
     it('does not treat a quoted scalar continued on the next line as a key', () => {
@@ -397,11 +428,16 @@ describe('yamlParser', () => {
     it('folds folded scalars (spec example 8.10)', () => {
       const src =
         '>\n\n folded\n line\n\n next\n line\n   * bullet\n\n   * list\n   * lines\n\n last\n line\n\n# Comment\n';
-      expect(parse(src)).toBe('\nfolded line\nnext line\n  * bullet\n\n  * list\n  * lines\n\nlast line\n');
+      expect(parse(src)).toBe(
+        '\nfolded line\nnext line\n  * bullet\n\n  * list\n  * lines\n\nlast line\n'
+      );
     });
 
     it('supports folded scalars with chomping', () => {
-      expect(parse('a: >-\n  one\n  two\n\n  three\nb: >+\n  x\n\n')).toEqual({ a: 'one two\nthree', b: 'x\n\n' });
+      expect(parse('a: >-\n  one\n  two\n\n  three\nb: >+\n  x\n\n')).toEqual({
+        a: 'one two\nthree',
+        b: 'x\n\n',
+      });
     });
 
     it('supports explicit indentation indicators in either order', () => {
@@ -426,7 +462,10 @@ describe('yamlParser', () => {
     });
 
     it('treats indented hash signs as content', () => {
-      expect(parse('a: |\n  # not a comment\n# real comment\nb: 1\n')).toEqual({ a: '# not a comment\n', b: 1 });
+      expect(parse('a: |\n  # not a comment\n# real comment\nb: 1\n')).toEqual({
+        a: '# not a comment\n',
+        b: 1,
+      });
     });
 
     it('parses block scalars in sequences and compact mappings', () => {
@@ -456,8 +495,17 @@ describe('yamlParser', () => {
 
   describe('anchors, aliases and merge keys', () => {
     it('resolves aliases to scalars and collections', () => {
-      const src = 'a: &x 1\nb: *x\nc: &list [1, 2]\nd: *list\ne: &map\n  k: v\nf: *map\ng:\n  - *x\n  - *map\n';
-      expect(parse(src)).toEqual({ a: 1, b: 1, c: [1, 2], d: [1, 2], e: { k: 'v' }, f: { k: 'v' }, g: [1, { k: 'v' }] });
+      const src =
+        'a: &x 1\nb: *x\nc: &list [1, 2]\nd: *list\ne: &map\n  k: v\nf: *map\ng:\n  - *x\n  - *map\n';
+      expect(parse(src)).toEqual({
+        a: 1,
+        b: 1,
+        c: [1, 2],
+        d: [1, 2],
+        e: { k: 'v' },
+        f: { k: 'v' },
+        g: [1, { k: 'v' }],
+      });
     });
 
     it('returns independent copies for aliases', () => {
@@ -467,11 +515,20 @@ describe('yamlParser', () => {
     });
 
     it('supports anchors on sequences at the same indentation and on empty nodes', () => {
-      expect(parse('a: &s\n- 1\nb: *s\nc: &n\nd: *n\n')).toEqual({ a: [1], b: [1], c: null, d: null });
+      expect(parse('a: &s\n- 1\nb: *s\nc: &n\nd: *n\n')).toEqual({
+        a: [1],
+        b: [1],
+        c: null,
+        d: null,
+      });
     });
 
     it('supports anchors on compact mappings and in flow collections', () => {
-      expect(parse('- &m a: 1\n- *m\n- [&v 5, *v, {k: *v}]\n')).toEqual([{ a: 1 }, { a: 1 }, [5, 5, { k: 5 }]]);
+      expect(parse('- &m a: 1\n- *m\n- [&v 5, *v, {k: *v}]\n')).toEqual([
+        { a: 1 },
+        { a: 1 },
+        [5, 5, { k: 5 }],
+      ]);
     });
 
     it('allows anchors to be redefined', () => {
@@ -485,7 +542,8 @@ describe('yamlParser', () => {
     });
 
     it('merges a list of mappings with earlier ones taking precedence', () => {
-      const src = 'a: &a {x: 1, y: 1}\nb: &b {y: 2, z: 2}\nc:\n  <<: [*a, *b]\n  w: 0\nd:\n  <<:\n    - *b\n    - *a\n';
+      const src =
+        'a: &a {x: 1, y: 1}\nb: &b {y: 2, z: 2}\nc:\n  <<: [*a, *b]\n  w: 0\nd:\n  <<:\n    - *b\n    - *a\n';
       const result = parse(src);
       expect(result.c).toEqual({ x: 1, y: 1, z: 2, w: 0 });
       expect(result.d).toEqual({ y: 2, z: 2, x: 1 });
@@ -531,11 +589,24 @@ describe('yamlParser', () => {
     it('applies standard tags', () => {
       const src =
         'a: !!str 123\nb: ! true\nc: !!int "42"\nd: !!float 1\ne: !!bool "false"\nf: !!null ~\ng: !!str\nh: !!float .inf\n';
-      expect(parse(src)).toEqual({ a: '123', b: 'true', c: 42, d: 1, e: false, f: null, g: '', h: Infinity });
+      expect(parse(src)).toEqual({
+        a: '123',
+        b: 'true',
+        c: 42,
+        d: 1,
+        e: false,
+        f: null,
+        g: '',
+        h: Infinity,
+      });
     });
 
     it('accepts the long tag form for strings and ignores unknown tags', () => {
-      expect(parse('a: !Ref MyBucket\nb: !Sub "x-${y}"\nc: !custom 12\nd: !!map {k: v}\ne: !!seq\n  - 1\n')).toEqual({
+      expect(
+        parse(
+          'a: !Ref MyBucket\nb: !Sub "x-${y}"\nc: !custom 12\nd: !!map {k: v}\ne: !!seq\n  - 1\n'
+        )
+      ).toEqual({
         a: 'MyBucket',
         b: 'x-${y}',
         c: 12,
@@ -558,7 +629,17 @@ describe('yamlParser', () => {
 
   describe('documents', () => {
     it('returns {} for empty documents', () => {
-      for (const src of ['', '\n\n', '# only a comment\n', '---', '---\n', '--- # comment\n', '---\n...\n', '...\n', '---\n---\n']) {
+      for (const src of [
+        '',
+        '\n\n',
+        '# only a comment\n',
+        '---',
+        '---\n',
+        '--- # comment\n',
+        '---\n...\n',
+        '...\n',
+        '---\n---\n',
+      ]) {
         expect(parse(src)).toEqual({});
       }
     });
@@ -595,9 +676,15 @@ describe('yamlParser', () => {
     });
 
     it('rejects content after the root node or a document end marker', () => {
-      expect(() => parse('- a\nb: 1\n')).toThrow(/unexpected content after the end of the root node/);
-      expect(() => parse('  a: 1\nb: 2\n')).toThrow(/unexpected content after the end of the root node/);
-      expect(() => parse('a: 1\n...\nb: 2\n')).toThrow(/unexpected content after the end of the root node/);
+      expect(() => parse('- a\nb: 1\n')).toThrow(
+        /unexpected content after the end of the root node/
+      );
+      expect(() => parse('  a: 1\nb: 2\n')).toThrow(
+        /unexpected content after the end of the root node/
+      );
+      expect(() => parse('a: 1\n...\nb: 2\n')).toThrow(
+        /unexpected content after the end of the root node/
+      );
       expect(() => parse('a: 1\n... junk\n')).toThrow(/unexpected content "j"/);
     });
   });
@@ -652,11 +739,15 @@ describe('yamlParser', () => {
     });
 
     it('stores __proto__ as an own property without touching prototypes', () => {
-      const result = parse('__proto__:\n  polluted: yes\nconstructor:\n  prototype:\n    polluted: yes\n');
+      const result = parse(
+        '__proto__:\n  polluted: yes\nconstructor:\n  prototype:\n    polluted: yes\n'
+      );
       expect(({} as any).polluted).toBeUndefined();
       expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
       expect(Object.keys(result)).toEqual(['__proto__', 'constructor']);
-      expect(Object.getOwnPropertyDescriptor(result, '__proto__')?.value).toEqual({ polluted: 'yes' });
+      expect(Object.getOwnPropertyDescriptor(result, '__proto__')?.value).toEqual({
+        polluted: 'yes',
+      });
     });
 
     it('is safe for flow mappings, merges and aliases', () => {
@@ -735,7 +826,11 @@ volumes:
               interval: '30s',
               retries: 3,
             },
-            environment: { DATABASE_URL: 'postgres://user:pass@db:5432/app', DEBUG: 'false', EMPTY: null },
+            environment: {
+              DATABASE_URL: 'postgres://user:pass@db:5432/app',
+              DEBUG: 'false',
+              EMPTY: null,
+            },
           },
         },
         volumes: { 'db-data': {} },
@@ -812,7 +907,10 @@ spec:
                     { name: 'CONFIG', value: 'server:\n  port: 8080\n' },
                   ],
                   resources: { limits: { cpu: '500m', memory: '128Mi' } },
-                  livenessProbe: { httpGet: { path: '/healthz', port: 8080 }, initialDelaySeconds: 3 },
+                  livenessProbe: {
+                    httpGet: { path: '/healthz', port: 8080 },
+                    initialDelaySeconds: 3,
+                  },
                 },
               ],
               nodeSelector: {},
@@ -866,7 +964,11 @@ jobs:
             },
             steps: [
               { uses: 'actions/checkout@v4' },
-              { name: 'Setup Node', uses: 'actions/setup-node@v4', with: { 'node-version': '${{ matrix.node }}', cache: 'npm' } },
+              {
+                name: 'Setup Node',
+                uses: 'actions/setup-node@v4',
+                with: { 'node-version': '${{ matrix.node }}', cache: 'npm' },
+              },
               { run: 'npm ci' },
               {
                 name: 'Test',
@@ -942,7 +1044,9 @@ production:
       expect(stringify({ t: true, f: false, nil: null, i: -3, x: 3.14, e: 1e21 })).toBe(
         't: true\nf: false\nnil: null\ni: -3\nx: 3.14\ne: 1e+21\n'
       );
-      expect(stringify([NaN, Infinity, -Infinity, -0, BigInt(12)])).toBe('- .nan\n- .inf\n- -.inf\n- -0\n- 12\n');
+      expect(stringify([NaN, Infinity, -Infinity, -0, BigInt(12)])).toBe(
+        '- .nan\n- .inf\n- -.inf\n- -0\n- 12\n'
+      );
     });
 
     it('stringifies root values and empty collections', () => {
@@ -1005,7 +1109,17 @@ production:
     });
 
     it('leaves safe strings plain', () => {
-      for (const value of ['hello world', 'a:b', 'a#b', 'http://x:80/#f', 'nginx:latest', 'é', '1.2.3', '<<', 'a,b']) {
+      for (const value of [
+        'hello world',
+        'a:b',
+        'a#b',
+        'http://x:80/#f',
+        'nginx:latest',
+        'é',
+        '1.2.3',
+        '<<',
+        'a,b',
+      ]) {
         expect(stringify({ v: value })).toBe(`v: ${value}\n`);
       }
     });
@@ -1078,19 +1192,82 @@ production:
       42,
       { a: 1, b: 'two', c: [true, false, null], d: { e: { f: [] } } },
       { list: [{ a: 1, b: [1, 2, { c: 'd' }] }, [], {}, [[]], [[1, [2, [3]]]], 'end'] },
-      { strings: ['', ' ', 'a b', 'true', 'null', '0', '-1', '1e3', '.5', '0o7', '#', ': ', ' #', '- ', '<<', '&a', '*a'] },
-      { multi: ['a\nb', 'a\nb\n', 'a\nb\n\n\n', '\n', '\n\n', 'x\n  y\n    z', 'trailing  \nspaces  ', 'a\n\n\nb', 'tab\n\tindent'] },
-      { unicode: ['é', '日本語', String.fromCodePoint(0x1f600), `x${U2028}y`, `${NBSP}nbsp`, String.fromCharCode(0x85)] },
+      {
+        strings: [
+          '',
+          ' ',
+          'a b',
+          'true',
+          'null',
+          '0',
+          '-1',
+          '1e3',
+          '.5',
+          '0o7',
+          '#',
+          ': ',
+          ' #',
+          '- ',
+          '<<',
+          '&a',
+          '*a',
+        ],
+      },
+      {
+        multi: [
+          'a\nb',
+          'a\nb\n',
+          'a\nb\n\n\n',
+          '\n',
+          '\n\n',
+          'x\n  y\n    z',
+          'trailing  \nspaces  ',
+          'a\n\n\nb',
+          'tab\n\tindent',
+        ],
+      },
+      {
+        unicode: [
+          'é',
+          '日本語',
+          String.fromCodePoint(0x1f600),
+          `x${U2028}y`,
+          `${NBSP}nbsp`,
+          String.fromCharCode(0x85),
+        ],
+      },
       { quotes: ['"', "'", '"\'"', '\\', '\\n', 'a\\"b'] },
-      { numbers: [0, -0, 1.5, -2.25, 1e-7, 1e21, Number.MAX_SAFE_INTEGER, NaN, Infinity, -Infinity] },
-      { 'weird keys': { '': 1, ' ': 2, 'a: b': 3, '#': 4, '- x': 5, 'multi\nline': 6, '"': 7, '<<': 8, 'null': 9 } },
-      { nested: { block: 'line1\nline2\n', list: ['block\nin list\n', { k: 'block\nin map in list' }] } },
+      {
+        numbers: [0, -0, 1.5, -2.25, 1e-7, 1e21, Number.MAX_SAFE_INTEGER, NaN, Infinity, -Infinity],
+      },
+      {
+        'weird keys': {
+          '': 1,
+          ' ': 2,
+          'a: b': 3,
+          '#': 4,
+          '- x': 5,
+          'multi\nline': 6,
+          '"': 7,
+          '<<': 8,
+          null: 9,
+        },
+      },
+      {
+        nested: {
+          block: 'line1\nline2\n',
+          list: ['block\nin list\n', { k: 'block\nin map in list' }],
+        },
+      },
       [[['deep\nblock']]],
     ];
 
-    it.each(corpus.map((value, index) => [index, value]))('round-trips corpus entry %i', (_index, value) => {
-      expect(roundTrip(value)).toEqual(value);
-    });
+    it.each(corpus.map((value, index) => [index, value]))(
+      'round-trips corpus entry %i',
+      (_index, value) => {
+        expect(roundTrip(value)).toEqual(value);
+      }
+    );
 
     it('round-trips randomly generated data', () => {
       // Deterministic PRNG (mulberry32) so failures are reproducible.
@@ -1104,10 +1281,61 @@ production:
       };
       const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T;
       const alphabet = [
-        'a', 'b', 'z', 'A', '0', '1', '9', ' ', ' ', ':', '#', '-', '?', ',', '[', ']', '{', '}', '&', '*', '!', '|',
-        '>', "'", '"', '%', '@', '`', '\\', '\n', '\n', '\t', '.', '~', 'é', '\u00e9', String.fromCodePoint(0x1f600),
+        'a',
+        'b',
+        'z',
+        'A',
+        '0',
+        '1',
+        '9',
+        ' ',
+        ' ',
+        ':',
+        '#',
+        '-',
+        '?',
+        ',',
+        '[',
+        ']',
+        '{',
+        '}',
+        '&',
+        '*',
+        '!',
+        '|',
+        '>',
+        "'",
+        '"',
+        '%',
+        '@',
+        '`',
+        '\\',
+        '\n',
+        '\n',
+        '\t',
+        '.',
+        '~',
+        'é',
+        '\u00e9',
+        String.fromCodePoint(0x1f600),
       ];
-      const specials = ['', 'true', 'no', 'null', '~', '0', '-1.5', '.inf', '<<', '---', '...', ' ', '\n', 'a: b', '- x'];
+      const specials = [
+        '',
+        'true',
+        'no',
+        'null',
+        '~',
+        '0',
+        '-1.5',
+        '.inf',
+        '<<',
+        '---',
+        '...',
+        ' ',
+        '\n',
+        'a: b',
+        '- x',
+      ];
       const randomString = (): string => {
         if (random() < 0.2) return pick(specials);
         let s = '';
@@ -1141,7 +1369,9 @@ production:
         try {
           parsed = parse(yaml);
         } catch (error) {
-          throw new Error(`iteration ${i}: failed to parse\n${yaml}\n${String(error)}`, { cause: error });
+          throw new Error(`iteration ${i}: failed to parse\n${yaml}\n${String(error)}`, {
+            cause: error,
+          });
         }
         expect(parsed).toEqual(value);
       }

@@ -42,7 +42,8 @@ describe('tomlParser', () => {
 
   describe('regression', () => {
     it('parses the mixed document that used to throw', () => {
-      const src = '[a.b]\nc = 1\n[[arr]]\nx=1\n[[arr]]\nx=2\nd = 1979-05-27T07:32:00Z\ns = """\nml"""\n';
+      const src =
+        '[a.b]\nc = 1\n[[arr]]\nx=1\n[[arr]]\nx=2\nd = 1979-05-27T07:32:00Z\ns = """\nml"""\n';
       const result = parse(src);
       expect(result).toEqual({
         a: { b: { c: 1 } },
@@ -111,11 +112,13 @@ describe('tomlParser', () => {
 
     it('parses quoted keys', () => {
       expect(
-        parse('"127.0.0.1" = 1\n"character encoding" = 2\n"ʎǝʞ" = 3\n\'key2\' = 4\n\'quoted "value"\' = 5\n"" = 6\n"a\\tb" = 7')
+        parse(
+          '"127.0.0.1" = 1\n"character encoding" = 2\n"ʎǝʞ" = 3\n\'key2\' = 4\n\'quoted "value"\' = 5\n"" = 6\n"a\\tb" = 7'
+        )
       ).toEqual({
         '127.0.0.1': 1,
         'character encoding': 2,
-        'ʎǝʞ': 3,
+        ʎǝʞ: 3,
         key2: 4,
         'quoted "value"': 5,
         '': 6,
@@ -124,7 +127,11 @@ describe('tomlParser', () => {
     });
 
     it('parses dotted keys with whitespace and quotes', () => {
-      expect(parse('name = "Orange"\nphysical.color = "orange"\nsite."google.com" = true\n a . b . c = 1')).toEqual({
+      expect(
+        parse(
+          'name = "Orange"\nphysical.color = "orange"\nsite."google.com" = true\n a . b . c = 1'
+        )
+      ).toEqual({
         name: 'Orange',
         physical: { color: 'orange' },
         site: { 'google.com': true },
@@ -171,7 +178,9 @@ describe('tomlParser', () => {
     });
 
     it('is safe against prototype pollution', () => {
-      const result = parse('__proto__ = 1\nconstructor.x = 2\n[__proto__x]\n[prototype]\npolluted = true');
+      const result = parse(
+        '__proto__ = 1\nconstructor.x = 2\n[__proto__x]\n[prototype]\npolluted = true'
+      );
       expect(Object.prototype.hasOwnProperty.call(result, '__proto__')).toBe(true);
       expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
       expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -262,7 +271,9 @@ describe('tomlParser', () => {
     });
 
     it('parses multi-line basic strings', () => {
-      expect(parse('str1 = """\nRoses are red\nViolets are blue"""').str1).toBe('Roses are red\nViolets are blue');
+      expect(parse('str1 = """\nRoses are red\nViolets are blue"""').str1).toBe(
+        'Roses are red\nViolets are blue'
+      );
       expect(parse('s = """no leading newline"""').s).toBe('no leading newline');
       expect(parse('s = """\n\nkeeps second newline"""').s).toBe('\nkeeps second newline');
       expect(parse('s = """"""').s).toBe('');
@@ -298,7 +309,9 @@ describe('tomlParser', () => {
       expect(parse('s = """Here are two quotation marks: "". Simple enough."""').s).toBe(
         'Here are two quotation marks: "". Simple enough.'
       );
-      expect(parse('s = """Here are three quotation marks: ""\\"."""').s).toBe('Here are three quotation marks: """.');
+      expect(parse('s = """Here are three quotation marks: ""\\"."""').s).toBe(
+        'Here are three quotation marks: """.'
+      );
       expect(parse('s = """"This," she said, "is just a pointless statement.""""').s).toBe(
         '"This," she said, "is just a pointless statement."'
       );
@@ -321,9 +334,9 @@ describe('tomlParser', () => {
         'The first newline is',
         'trimmed in raw strings.',
         '   All other whitespace',
-        "   is preserved.",
+        '   is preserved.',
         "'''",
-        "quot15 = '''Here are fifteen quotation marks: \"\"\"\"\"\"\"\"\"\"\"\"\"\"\"'''",
+        'quot15 = \'\'\'Here are fifteen quotation marks: """""""""""""""\'\'\'',
         "apos15 = \"Here are fifteen apostrophes: '''''''''''''''\"",
         "str = ''''That,' she said, 'is still pointless.''''",
         "crlf = '''\r\na\r\nb'''",
@@ -331,7 +344,8 @@ describe('tomlParser', () => {
       ].join('\n');
       expect(parse(src)).toEqual({
         regex2: "I [dw]on't need \\d{2} apples",
-        lines: 'The first newline is\ntrimmed in raw strings.\n   All other whitespace\n   is preserved.\n',
+        lines:
+          'The first newline is\ntrimmed in raw strings.\n   All other whitespace\n   is preserved.\n',
         quot15: 'Here are fifteen quotation marks: """""""""""""""',
         apos15: "Here are fifteen apostrophes: '''''''''''''''",
         str: "'That,' she said, 'is still pointless.'",
@@ -349,7 +363,11 @@ describe('tomlParser', () => {
 
   describe('integers', () => {
     it('parses decimal integers', () => {
-      expect(parse('a = +99\nb = 42\nc = 0\nd = -17\ne = +0\nf = -0\ng = 1_000\nh = 5_349_221\ni = 1_2_3_4_5')).toEqual({
+      expect(
+        parse(
+          'a = +99\nb = 42\nc = 0\nd = -17\ne = +0\nf = -0\ng = 1_000\nh = 5_349_221\ni = 1_2_3_4_5'
+        )
+      ).toEqual({
         a: 99,
         b: 42,
         c: 0,
@@ -363,7 +381,11 @@ describe('tomlParser', () => {
     });
 
     it('parses hex, octal and binary integers', () => {
-      expect(parse('a = 0xDEADBEEF\nb = 0xdeadbeef\nc = 0xdead_beef\nd = 0o01234567\ne = 0o755\nf = 0b11010110\ng = 0x0\nh = 0b1_0')).toEqual({
+      expect(
+        parse(
+          'a = 0xDEADBEEF\nb = 0xdeadbeef\nc = 0xdead_beef\nd = 0o01234567\ne = 0o755\nf = 0b11010110\ng = 0x0\nh = 0b1_0'
+        )
+      ).toEqual({
         a: 0xdeadbeef,
         b: 0xdeadbeef,
         c: 0xdeadbeef,
@@ -376,7 +398,9 @@ describe('tomlParser', () => {
     });
 
     it('returns bigint for 64-bit integers beyond the safe range', () => {
-      const result = parse('max = 9223372036854775807\nmin = -9223372036854775808\nsafe = 9007199254740991\nunsafe = 9007199254740992\nhex = 0x7FFFFFFFFFFFFFFF');
+      const result = parse(
+        'max = 9223372036854775807\nmin = -9223372036854775808\nsafe = 9007199254740991\nunsafe = 9007199254740992\nhex = 0x7FFFFFFFFFFFFFFF'
+      );
       expect(result.max).toBe(9223372036854775807n);
       expect(result.min).toBe(-9223372036854775808n);
       expect(result.safe).toBe(9007199254740991);
@@ -441,7 +465,9 @@ describe('tomlParser', () => {
     });
 
     it('parses signed zero and special floats', () => {
-      const result = parse('a = -0.0\nb = +0.0\nc = inf\nd = +inf\ne = -inf\nf = nan\ng = +nan\nh = -nan');
+      const result = parse(
+        'a = -0.0\nb = +0.0\nc = inf\nd = +inf\ne = -inf\nf = nan\ng = +nan\nh = -nan'
+      );
       expect(Object.is(result.a, -0)).toBe(true);
       expect(Object.is(result.b, 0)).toBe(true);
       expect(result.c).toBe(Infinity);
@@ -530,7 +556,9 @@ describe('tomlParser', () => {
     });
 
     it('parses dates inside arrays and inline tables', () => {
-      expect(parse('a = [1979-05-27, 07:32:00, 1979-05-27 07:32:00Z]\nb = { d = 2020-01-01 }')).toEqual({
+      expect(
+        parse('a = [1979-05-27, 07:32:00, 1979-05-27 07:32:00Z]\nb = { d = 2020-01-01 }')
+      ).toEqual({
         a: ['1979-05-27', '07:32:00', new Date('1979-05-27T07:32:00Z')],
         b: { d: '2020-01-01' },
       });
@@ -608,7 +636,8 @@ describe('tomlParser', () => {
     });
 
     it('allows multi-line arrays with trailing commas and comments', () => {
-      const src = 'a = [ # start\n  1, # one\n  # standalone\n  2\n  , 3, # three\n\n] # end\nb = [\n]\nc = [1,]';
+      const src =
+        'a = [ # start\n  1, # one\n  # standalone\n  2\n  , 3, # three\n\n] # end\nb = [\n]\nc = [1,]';
       expect(parse(src)).toEqual({ a: [1, 2, 3], b: [], c: [1] });
     });
 
@@ -664,8 +693,14 @@ describe('tomlParser', () => {
       expectInvalid('a = { b = 1 }\n[a.c]', /Cannot extend inline table 'a'/);
       expectInvalid('a = { b = { c = 1 } }\n[a.b.d]', /Cannot extend inline table 'a'/);
       expectInvalid('a = {}\n[[a]]', /Cannot define array of tables/);
-      expectInvalid('[product]\ntype = { name = "Nail" }\ntype.edible = false', /inline table 'type'/);
-      expectInvalid('[product]\ntype.name = "Nail"\ntype = { edible = false }', /Duplicate key 'type'/);
+      expectInvalid(
+        '[product]\ntype = { name = "Nail" }\ntype.edible = false',
+        /inline table 'type'/
+      );
+      expectInvalid(
+        '[product]\ntype.name = "Nail"\ntype = { edible = false }',
+        /Duplicate key 'type'/
+      );
     });
   });
 
@@ -703,7 +738,9 @@ describe('tomlParser', () => {
 
     it('allows defining super-tables after sub-tables', () => {
       expect(parse('[x.y.z.w]\n[x]\na = 1')).toEqual({ x: { y: { z: { w: {} } }, a: 1 } });
-      expect(parse('[a.b.c]\nanswer = 42\n[a]\nbetter = 43')).toEqual({ a: { b: { c: { answer: 42 } }, better: 43 } });
+      expect(parse('[a.b.c]\nanswer = 42\n[a]\nbetter = 43')).toEqual({
+        a: { b: { c: { answer: 42 } }, better: 43 },
+      });
     });
 
     it('allows out-of-order tables', () => {
@@ -714,15 +751,22 @@ describe('tomlParser', () => {
     });
 
     it('allows sub-tables under dotted-key tables', () => {
-      const src = '[fruit]\napple.color = "red"\napple.taste.sweet = true\n[fruit.apple.texture]\nsmooth = true';
+      const src =
+        '[fruit]\napple.color = "red"\napple.taste.sweet = true\n[fruit.apple.texture]\nsmooth = true';
       expect(parse(src)).toEqual({
         fruit: { apple: { color: 'red', taste: { sweet: true }, texture: { smooth: true } } },
       });
     });
 
     it('rejects table redefinitions', () => {
-      expectInvalid('[fruit]\napple = "red"\n[fruit]\norange = "orange"', /Cannot redefine \[fruit\]/);
-      expectInvalid('[fruit]\napple = "red"\n[fruit.apple]\ntexture = "smooth"', /Cannot redefine \[fruit.apple\]/);
+      expectInvalid(
+        '[fruit]\napple = "red"\n[fruit]\norange = "orange"',
+        /Cannot redefine \[fruit\]/
+      );
+      expectInvalid(
+        '[fruit]\napple = "red"\n[fruit.apple]\ntexture = "smooth"',
+        /Cannot redefine \[fruit.apple\]/
+      );
       expectInvalid('[a.b]\n[a]\n[a]', /Cannot redefine \[a\]/);
       expectInvalid('[a]\nb = 1\n[a.b]', /Cannot redefine/);
       expectInvalid('a = 1\n[a]', /Cannot redefine/);
@@ -731,13 +775,19 @@ describe('tomlParser', () => {
     });
 
     it('rejects headers that redefine dotted-key tables', () => {
-      expectInvalid('[fruit]\napple.color = "red"\n[fruit.apple]', /Cannot redefine \[fruit.apple\]/);
+      expectInvalid(
+        '[fruit]\napple.color = "red"\n[fruit.apple]',
+        /Cannot redefine \[fruit.apple\]/
+      );
       expectInvalid('[fruit]\napple.taste.sweet = true\n[fruit.apple.taste]', /Cannot redefine/);
       expectInvalid('a.b = 1\n[a]', /Cannot redefine \[a\]/);
     });
 
     it('rejects dotted keys that extend header-defined tables', () => {
-      expectInvalid('[a.b.c]\nz = 9\n[a]\nb.c.t = "x"', /Cannot add keys to table 'b' using dotted keys/);
+      expectInvalid(
+        '[a.b.c]\nz = 9\n[a]\nb.c.t = "x"',
+        /Cannot add keys to table 'b' using dotted keys/
+      );
       expectInvalid('[a.b.c.d]\nz = 9\n[a]\nb.c.d.k.t = "x"', /using dotted keys/);
       expectInvalid('[a.b]\n[a]\nb.c = 1', /using dotted keys/);
     });
@@ -770,7 +820,11 @@ describe('tomlParser', () => {
         'color = "gray"',
       ].join('\n');
       expect(parse(src)).toEqual({
-        products: [{ name: 'Hammer', sku: 738594937 }, {}, { name: 'Nail', sku: 284758393, color: 'gray' }],
+        products: [
+          { name: 'Hammer', sku: 738594937 },
+          {},
+          { name: 'Nail', sku: 284758393, color: 'gray' },
+        ],
       });
     });
 
@@ -818,19 +872,30 @@ describe('tomlParser', () => {
     });
 
     it('allows dotted keys inside array-of-tables elements', () => {
-      expect(parse('[[a]]\nb.c = 1\n[[a]]\nb.c = 2')).toEqual({ a: [{ b: { c: 1 } }, { b: { c: 2 } }] });
+      expect(parse('[[a]]\nb.c = 1\n[[a]]\nb.c = 2')).toEqual({
+        a: [{ b: { c: 1 } }, { b: { c: 2 } }],
+      });
     });
 
     it('rejects array-of-tables conflicts', () => {
       expectInvalid('fruits = []\n[[fruits]]', /Cannot define array of tables \[\[fruits\]\]/);
-      expectInvalid('[[fruits]]\nname = "apple"\n[[fruits.varieties]]\nname = "red"\n[fruits.varieties]\nname = "granny"', /already an array of tables/);
-      expectInvalid('[fruit.physical]\ncolor = "red"\n[[fruit]]\nname = "apple"', /Cannot define array of tables/);
+      expectInvalid(
+        '[[fruits]]\nname = "apple"\n[[fruits.varieties]]\nname = "red"\n[fruits.varieties]\nname = "granny"',
+        /already an array of tables/
+      );
+      expectInvalid(
+        '[fruit.physical]\ncolor = "red"\n[[fruit]]\nname = "apple"',
+        /Cannot define array of tables/
+      );
       expectInvalid('[[a]]\n[a]', /already an array of tables/);
       expectInvalid('[a]\n[[a]]', /Cannot define array of tables/);
       expectInvalid('a = [{ b = 1 }]\n[a.c]', /Cannot extend static array 'a'/);
       expectInvalid('a = [{ b = 1 }]\n[[a.c]]', /Cannot extend static array/);
       expectInvalid('[[a.b]]\n[a]\nb.y = 2', /non-table value/);
-      expectInvalid('[[a]]\nb = 1\n[[a.b]]', /already defined as a non-table value|Cannot define array/);
+      expectInvalid(
+        '[[a]]\nb = 1\n[[a.b]]',
+        /already defined as a non-table value|Cannot define array/
+      );
       expectInvalid('[[a]\n', /Expected '\]\]'/);
       expectInvalid('[[a] ]', /Expected '\]\]'/);
     });
@@ -916,7 +981,11 @@ role = "backend"
     const roundTrip = (data: Record<string, unknown>): unknown => parse(tomlParser.stringify(data));
 
     it('emits scalars first, then tables', () => {
-      const out = tomlParser.stringify({ db: { host: 'localhost', port: 5432 }, name: 'app', debug: true });
+      const out = tomlParser.stringify({
+        db: { host: 'localhost', port: 5432 },
+        name: 'app',
+        debug: true,
+      });
       expect(out).toBe('name = "app"\ndebug = true\n\n[db]\nhost = "localhost"\nport = 5432\n');
     });
 
@@ -954,7 +1023,11 @@ role = "backend"
     });
 
     it('uses inline arrays/tables for mixed and nested arrays', () => {
-      const data = { mixed: [1, 'two', { three: 3, skip: null }, [4], {}], empty: [], deep: [[{ a: 1 }]] };
+      const data = {
+        mixed: [1, 'two', { three: 3, skip: null }, [4], {}],
+        empty: [],
+        deep: [[{ a: 1 }]],
+      };
       const out = tomlParser.stringify(data);
       expect(out).toContain('mixed = [1, "two", { three = 3 }, [4], {}]');
       expect(out).toContain('empty = []');
@@ -967,7 +1040,7 @@ role = "backend"
         'a.b': 1,
         'with space': 2,
         '': 3,
-        'ü': 4,
+        ü: 4,
         bare_key: 5,
         'tab\tkey': 6,
         'q"uote': { 'x.y': { z: 1 } },
@@ -1018,7 +1091,9 @@ role = "backend"
 
     it('rejects values TOML cannot represent', () => {
       expect(() => tomlParser.stringify({ a: [1, null] })).toThrow(/null inside a TOML array/);
-      expect(() => tomlParser.stringify({ a: [undefined] })).toThrow(/undefined inside a TOML array/);
+      expect(() => tomlParser.stringify({ a: [undefined] })).toThrow(
+        /undefined inside a TOML array/
+      );
       expect(() => tomlParser.stringify({ a: [() => 1] })).toThrow(/function inside a TOML array/);
       expect(() => tomlParser.stringify({ a: 2n ** 63n })).toThrow(/64-bit/);
       expect(() => tomlParser.stringify({ a: -(2n ** 63n) - 1n })).toThrow(/64-bit/);
@@ -1026,7 +1101,14 @@ role = "backend"
     });
 
     it('omits null, undefined, function and symbol properties', () => {
-      const out = tomlParser.stringify({ a: null, b: undefined, c: () => 1, d: Symbol('x'), e: 1, t: { n: null } });
+      const out = tomlParser.stringify({
+        a: null,
+        b: undefined,
+        c: () => 1,
+        d: Symbol('x'),
+        e: 1,
+        t: { n: null },
+      });
       expect(out).toBe('e = 1\n\n[t]\n');
     });
 
@@ -1044,7 +1126,11 @@ role = "backend"
 
     it('allows shared (non-circular) references', () => {
       const shared = { v: 1 };
-      expect(roundTrip({ a: shared, b: shared, c: [shared, 1] })).toEqual({ a: shared, b: shared, c: [shared, 1] });
+      expect(roundTrip({ a: shared, b: shared, c: [shared, 1] })).toEqual({
+        a: shared,
+        b: shared,
+        c: [shared, 1],
+      });
     });
 
     it('round-trips a realistic config', () => {

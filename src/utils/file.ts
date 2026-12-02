@@ -87,7 +87,7 @@ export function pathExistsSync(path: string): boolean {
  * ```
  */
 export function resolvePaths(paths: string[], cwd = process.cwd()): string[] {
-  return paths.map(path => resolve(cwd, path));
+  return paths.map((path) => resolve(cwd, path));
 }
 
 /**
@@ -169,10 +169,7 @@ export function findConfigFiles(
  * detectFormat('./config.yaml', 'json') // 'json' (explicit override)
  * ```
  */
-export function detectFormat(
-  filePath: string,
-  explicitFormat?: string
-): string {
+export function detectFormat(filePath: string, explicitFormat?: string): string {
   if (explicitFormat) {
     return explicitFormat.toLowerCase();
   }
@@ -183,7 +180,10 @@ export function detectFormat(
   if (/^\.env(\..+)?$/.test(basename(pathWithoutQuery || ''))) {
     return 'env';
   }
-  const ext = normalize(pathWithoutQuery || '').split('.').pop()?.toLowerCase();
+  const ext = normalize(pathWithoutQuery || '')
+    .split('.')
+    .pop()
+    ?.toLowerCase();
 
   switch (ext) {
     case 'yaml':

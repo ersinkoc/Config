@@ -401,7 +401,7 @@ describe('deepClone', () => {
   it('should not mutate original', () => {
     const obj = { a: { b: 1 } };
     const cloned = deepClone(obj);
-    (cloned).a.b = 2;
+    cloned.a.b = 2;
     expect(obj.a.b).toBe(1);
   });
 

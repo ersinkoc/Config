@@ -49,7 +49,24 @@ const MAX_DEPTH = 500;
 const MERGE_KEY = '<<';
 
 /** Characters that can never start a plain scalar. */
-const INDICATORS = new Set([',', '[', ']', '{', '}', '#', '&', '*', '!', '|', '>', "'", '"', '%', '@', '`']);
+const INDICATORS = new Set([
+  ',',
+  '[',
+  ']',
+  '{',
+  '}',
+  '#',
+  '&',
+  '*',
+  '!',
+  '|',
+  '>',
+  "'",
+  '"',
+  '%',
+  '@',
+  '`',
+]);
 
 /** Characters that terminate plain scalars inside flow collections. */
 const FLOW_INDICATORS = new Set([',', '[', ']', '{', '}']);
@@ -258,7 +275,12 @@ class YamlReader {
     const before = this.src.slice(0, Math.min(at, this.src.length));
     const line = before.split('\n').length;
     const column = before.length - before.lastIndexOf('\n');
-    return new ParseError(`YAML parse error: ${message} (line ${line}, column ${column})`, this.file, line, column);
+    return new ParseError(
+      `YAML parse error: ${message} (line ${line}, column ${column})`,
+      this.file,
+      line,
+      column
+    );
   }
 
   private peek(offset = 0): string | undefined {
@@ -324,7 +346,9 @@ class YamlReader {
         this.pos = this.lineEnd(this.pos);
       } else if (c !== '\n') {
         throw this.error(
-          c === ':' ? 'unexpected ":" (mapping values are not allowed in this context)' : `unexpected content "${c}"`
+          c === ':'
+            ? 'unexpected ":" (mapping values are not allowed in this context)'
+            : `unexpected content "${c}"`
         );
       }
       this.pos++;
@@ -357,7 +381,8 @@ class YamlReader {
   }
 
   private enter(): void {
-    if (++this.depth > MAX_DEPTH) throw this.error(`maximum nesting depth of ${MAX_DEPTH} exceeded`);
+    if (++this.depth > MAX_DEPTH)
+      throw this.error(`maximum nesting depth of ${MAX_DEPTH} exceeded`);
   }
 
   private sizeOf(value: unknown): number {
@@ -399,12 +424,18 @@ class YamlReader {
    * Parses node content starting at `pos` (column `col`). `compact` allows a
    * block sequence or mapping to start here.
    */
-  private parseContent(parentIndent: number, col: number, compact: boolean, tag: string | undefined): unknown {
+  private parseContent(
+    parentIndent: number,
+    col: number,
+    compact: boolean,
+    tag: string | undefined
+  ): unknown {
     const at = this.pos;
     const c = this.peek();
     if (compact && this.isSeqEntryAt(this.pos)) return this.parseBlockSequence(col);
     if (compact && this.implicitKeyAhead()) return this.parseBlockMapping(col);
-    if (c === '|' || c === '>') return this.scalar(this.readBlockScalar(parentIndent), false, tag, at);
+    if (c === '|' || c === '>')
+      return this.scalar(this.readBlockScalar(parentIndent), false, tag, at);
     if (c === '[' || c === '{') return this.parseFlowCollection();
     if (c === '"' || c === "'") return this.scalar(this.readQuoted(), false, tag, at);
     if (c === '*') return this.parseAlias();
@@ -500,7 +531,13 @@ class YamlReader {
   }
 
   /** Adds a key/value pair to a mapping, handling merge keys and duplicates. */
-  private addEntry(state: MappingState, key: string, mergeable: boolean, value: unknown, at: number): void {
+  private addEntry(
+    state: MappingState,
+    key: string,
+    mergeable: boolean,
+    value: unknown,
+    at: number
+  ): void {
     if (mergeable && key === MERGE_KEY) {
       if (state.merged) throw this.error('duplicate merge key "<<"', at);
       state.merged = true;
@@ -559,7 +596,10 @@ class YamlReader {
     const target = this.anchors.get(name);
     this.aliasNodes += this.sizeOf(target);
     if (this.aliasNodes > MAX_ALIAS_NODES) {
-      throw this.error(`aliases expand to more than ${MAX_ALIAS_NODES} nodes (possible "billion laughs" input)`, at);
+      throw this.error(
+        `aliases expand to more than ${MAX_ALIAS_NODES} nodes (possible "billion laughs" input)`,
+        at
+      );
     }
     return this.clone(target);
   }
@@ -682,7 +722,10 @@ class YamlReader {
     for (;;) {
       const c = this.peek();
       if (c === undefined) {
-        throw this.error(`unterminated ${quote === '"' ? 'double' : 'single'}-quoted string`, start);
+        throw this.error(
+          `unterminated ${quote === '"' ? 'double' : 'single'}-quoted string`,
+          start
+        );
       }
       this.pos++;
       if (c === quote) {
@@ -808,7 +851,8 @@ class YamlReader {
     const content = lines.slice(0, contentEnd);
     const text = literal ? content.join('\n') : foldLines(content);
     if (chomp === '-') return text;
-    if (chomp === '+') return text + '\n'.repeat(lines.length - contentEnd + (contentEnd > 0 ? 1 : 0));
+    if (chomp === '+')
+      return text + '\n'.repeat(lines.length - contentEnd + (contentEnd > 0 ? 1 : 0));
     return contentEnd > 0 ? `${text}\n` : text;
   }
 
@@ -850,7 +894,8 @@ class YamlReader {
         seq.push(first.value);
         seqSize += this.sizeOf(first.value);
       } else {
-        if (first.key === undefined) throw this.error('complex mapping keys are not supported', entryAt);
+        if (first.key === undefined)
+          throw this.error('complex mapping keys are not supported', entryAt);
         if (isSeq) {
           // `[key: value]` is a sequence containing a single-pair mapping.
           const pair: MappingState = { map: {}, keys: new Set(), merged: false, size: 1 };
@@ -935,7 +980,13 @@ function hasControlChars(s: string, allowLineBreaks: boolean): boolean {
   for (let i = 0; i < s.length; i++) {
     const code = s.charCodeAt(i);
     if (allowLineBreaks && (code === 0x0a || code === 0x09)) continue;
-    if (code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029 || code === 0xfeff) {
+    if (
+      code < 0x20 ||
+      (code >= 0x7f && code <= 0x9f) ||
+      code === 0x2028 ||
+      code === 0x2029 ||
+      code === 0xfeff
+    ) {
       return true;
     }
   }
@@ -993,23 +1044,34 @@ function isSerializable(value: unknown): boolean {
 
 function renderValue(input: unknown, indent: number, seen: Set<object>): Rendered {
   let value = input;
-  if (typeof value === 'object' && value !== null && typeof (value as { toJSON?: unknown }).toJSON === 'function') {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { toJSON?: unknown }).toJSON === 'function'
+  ) {
     value = (value as { toJSON(): unknown }).toJSON();
   }
   if (typeof value === 'string') return renderString(value, indent);
   if (typeof value === 'number') return { kind: 'inline', text: renderNumber(value) };
-  if (typeof value === 'boolean' || typeof value === 'bigint') return { kind: 'inline', text: String(value) };
+  if (typeof value === 'boolean' || typeof value === 'bigint')
+    return { kind: 'inline', text: String(value) };
   if (typeof value !== 'object' || value === null) return { kind: 'inline', text: 'null' };
 
   if (seen.has(value)) throw new TypeError('Cannot convert a circular structure to YAML');
   let rendered: Rendered;
   if (Array.isArray(value)) {
     seen.add(value);
-    rendered = value.length === 0 ? { kind: 'inline', text: '[]' } : { kind: 'block', lines: renderSequence(value, indent, seen) };
+    rendered =
+      value.length === 0
+        ? { kind: 'inline', text: '[]' }
+        : { kind: 'block', lines: renderSequence(value, indent, seen) };
   } else {
     seen.add(value);
     const entries = Object.entries(value).filter(([, v]) => isSerializable(v));
-    rendered = entries.length === 0 ? { kind: 'inline', text: '{}' } : { kind: 'block', lines: renderMapping(entries, indent, seen) };
+    rendered =
+      entries.length === 0
+        ? { kind: 'inline', text: '{}' }
+        : { kind: 'block', lines: renderMapping(entries, indent, seen) };
   }
   seen.delete(value);
   return rendered;
@@ -1045,7 +1107,8 @@ function stringifyYaml(data: unknown): string {
   const r = renderValue(data, 0, new Set());
   let lines: string[];
   if (r.kind === 'inline') lines = [r.text];
-  else if (r.kind === 'scalar') lines = [r.head, ...r.lines.map((line) => (line === '' ? '' : `  ${line}`))];
+  else if (r.kind === 'scalar')
+    lines = [r.head, ...r.lines.map((line) => (line === '' ? '' : `  ${line}`))];
   else lines = r.lines;
   return `${lines.join('\n')}\n`;
 }

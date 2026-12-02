@@ -310,7 +310,9 @@ export class ConfigImpl<T = unknown> implements Config<T> {
 
     let options = this.options;
     for (const plugin of this.pluginsWith('onBeforeLoad')) {
-      const next = await this.runHookAsync(plugin, 'onBeforeLoad', () => plugin.onBeforeLoad!({ ...options }));
+      const next = await this.runHookAsync(plugin, 'onBeforeLoad', () =>
+        plugin.onBeforeLoad!({ ...options })
+      );
       if (next !== undefined) {
         options = next;
       }
@@ -319,7 +321,11 @@ export class ConfigImpl<T = unknown> implements Config<T> {
     const cwd = options.cwd || process.cwd();
     const env = options.env || process.env.NODE_ENV || 'development';
 
-    if (options.environments && options.environments.length > 0 && !options.environments.includes(env)) {
+    if (
+      options.environments &&
+      options.environments.length > 0 &&
+      !options.environments.includes(env)
+    ) {
       throw new ConfigError(
         `Unknown environment '${env}'. Expected one of: ${options.environments.join(', ')}`,
         'INVALID_ENVIRONMENT',
@@ -329,12 +335,15 @@ export class ConfigImpl<T = unknown> implements Config<T> {
 
     const explicitFiles = [...new Set(resolvePaths(options.paths ?? [], cwd))];
     const explicitSet = new Set(explicitFiles);
-    const discovered = findConfigFiles(options.name, cwd, env).filter(file => !explicitSet.has(file));
+    const discovered = findConfigFiles(options.name, cwd, env).filter(
+      (file) => !explicitSet.has(file)
+    );
     const files = [...discovered, ...explicitFiles];
 
     // A discovered .env only adds environment variables; on its own it is not
     // a configuration file.
-    const foundConfig = explicitFiles.length > 0 || discovered.some(file => detectFormat(file) !== 'env');
+    const foundConfig =
+      explicitFiles.length > 0 || discovered.some((file) => detectFormat(file) !== 'env');
     if (!foundConfig && !options.defaults) {
       throw new ConfigNotFoundError(`${cwd} (no ${options.name}.config.* files and no defaults)`);
     }
@@ -355,7 +364,8 @@ export class ConfigImpl<T = unknown> implements Config<T> {
 
     let data = mergeConfigs(layers, options.mergeStrategy ?? this.kernel.context.mergeStrategies);
 
-    const prefix = options.envPrefix === false ? '' : (options.envPrefix ?? defaultEnvPrefix(options.name));
+    const prefix =
+      options.envPrefix === false ? '' : (options.envPrefix ?? defaultEnvPrefix(options.name));
     applyEnvOverrides(data, { ...dotenv, ...process.env }, prefix, options.envSeparator);
 
     data = await this.afterMerge(data);
@@ -386,8 +396,15 @@ export class ConfigImpl<T = unknown> implements Config<T> {
   private afterMergeSync(input: Record<string, unknown>): Record<string, unknown> {
     let data = input;
     for (const plugin of this.pluginsWith('onAfterMerge')) {
-      const result: unknown = this.runHook(plugin, 'onAfterMerge', () => plugin.onAfterMerge!(data));
-      if (result instanceof Promise || (typeof result === 'object' && result !== null && typeof (result as { then?: unknown }).then === 'function')) {
+      const result: unknown = this.runHook(plugin, 'onAfterMerge', () =>
+        plugin.onAfterMerge!(data)
+      );
+      if (
+        result instanceof Promise ||
+        (typeof result === 'object' &&
+          result !== null &&
+          typeof (result as { then?: unknown }).then === 'function')
+      ) {
         // Avoid an unhandled rejection from the hook we cannot wait for.
         void Promise.resolve(result).catch(() => undefined);
         throw new PluginError(
@@ -400,7 +417,10 @@ export class ConfigImpl<T = unknown> implements Config<T> {
         continue;
       }
       if (!isPlainObject(result)) {
-        throw new PluginError(`Plugin '${plugin.name}' onAfterMerge must return an object`, plugin.name);
+        throw new PluginError(
+          `Plugin '${plugin.name}' onAfterMerge must return an object`,
+          plugin.name
+        );
       }
       data = result;
     }
@@ -410,12 +430,17 @@ export class ConfigImpl<T = unknown> implements Config<T> {
   private async afterMerge(input: Record<string, unknown>): Promise<Record<string, unknown>> {
     let data = input;
     for (const plugin of this.pluginsWith('onAfterMerge')) {
-      const result = await this.runHookAsync(plugin, 'onAfterMerge', () => plugin.onAfterMerge!(data));
+      const result = await this.runHookAsync(plugin, 'onAfterMerge', () =>
+        plugin.onAfterMerge!(data)
+      );
       if (result === undefined) {
         continue;
       }
       if (!isPlainObject(result)) {
-        throw new PluginError(`Plugin '${plugin.name}' onAfterMerge must return an object`, plugin.name);
+        throw new PluginError(
+          `Plugin '${plugin.name}' onAfterMerge must return an object`,
+          plugin.name
+        );
       }
       data = result;
     }
@@ -448,7 +473,9 @@ export class ConfigImpl<T = unknown> implements Config<T> {
 
     for (const plugin of this.pluginsWith('onAfterParse')) {
       const current = parsed;
-      const result = await this.runHookAsync(plugin, 'onAfterParse', () => plugin.onAfterParse!(current, format));
+      const result = await this.runHookAsync(plugin, 'onAfterParse', () =>
+        plugin.onAfterParse!(current, format)
+      );
       if (result !== undefined) {
         parsed = result;
       }
@@ -481,7 +508,10 @@ export class ConfigImpl<T = unknown> implements Config<T> {
     if (error instanceof ConfigError) {
       return error;
     }
-    const wrapped = new PluginError(`Plugin '${plugin.name}' failed in ${hook}: ${describe(error)}`, plugin.name);
+    const wrapped = new PluginError(
+      `Plugin '${plugin.name}' failed in ${hook}: ${describe(error)}`,
+      plugin.name
+    );
     (wrapped as Error & { cause?: unknown }).cause = error;
     return wrapped;
   }
@@ -494,7 +524,11 @@ export class ConfigImpl<T = unknown> implements Config<T> {
     }
   }
 
-  private async runHookAsync<R>(plugin: ConfigPlugin, hook: PluginHook, run: () => R | Promise<R>): Promise<R> {
+  private async runHookAsync<R>(
+    plugin: ConfigPlugin,
+    hook: PluginHook,
+    run: () => R | Promise<R>
+  ): Promise<R> {
     try {
       return await run();
     } catch (error) {
@@ -519,7 +553,11 @@ export class ConfigImpl<T = unknown> implements Config<T> {
     }
     for (const file of this.configFiles) {
       if (!this.watchedFiles.has(file) || rearm.includes(file)) {
-        this.kernel.fs.watchFile(file, event => void this.handleFileChange(event), this.watchOptions());
+        this.kernel.fs.watchFile(
+          file,
+          (event) => void this.handleFileChange(event),
+          this.watchOptions()
+        );
         this.watchedFiles.add(file);
       }
     }

@@ -5,12 +5,7 @@ import { describe, it, expect, beforeEach, vi, type MockedFunction, type Mock } 
  */
 
 import { version } from '../../package.json';
-import {
-  loadConfig,
-  createConfig,
-  defineConfig,
-  VERSION,
-} from '../index.js';
+import { loadConfig, createConfig, defineConfig, VERSION } from '../index.js';
 
 // Mock config.ts
 vi.mock('../config.js', () => ({
@@ -24,7 +19,9 @@ import { ConfigImpl, createConfigInstance } from '../config.js';
 
 const mockedFromObject = ConfigImpl.fromObject as Mock;
 
-const mockedCreateConfigInstance = createConfigInstance as MockedFunction<typeof createConfigInstance>;
+const mockedCreateConfigInstance = createConfigInstance as MockedFunction<
+  typeof createConfigInstance
+>;
 
 describe('loadConfig', () => {
   beforeEach(() => {

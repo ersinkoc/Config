@@ -8,9 +8,11 @@ import type { ConfigParser } from '../types.js';
 import { ParseError } from '../errors.js';
 
 /** Escapes and references in a double-quoted value: `\\`, `\"`, `\$`, `${VAR:-default}`, `$VAR`. */
-const DOUBLE_QUOTED_PATTERN = /\\(["\\$])|\$\{([a-zA-Z_][a-zA-Z0-9_]*)(?::-([^}]*))?\}|\$([a-zA-Z_][a-zA-Z0-9_]*)/g;
+const DOUBLE_QUOTED_PATTERN =
+  /\\(["\\$])|\$\{([a-zA-Z_][a-zA-Z0-9_]*)(?::-([^}]*))?\}|\$([a-zA-Z_][a-zA-Z0-9_]*)/g;
 /** Escapes and references in an unquoted value: `\$`, `${VAR:-default}`, `$VAR`. */
-const UNQUOTED_PATTERN = /\\(\$)|\$\{([a-zA-Z_][a-zA-Z0-9_]*)(?::-([^}]*))?\}|\$([a-zA-Z_][a-zA-Z0-9_]*)/g;
+const UNQUOTED_PATTERN =
+  /\\(\$)|\$\{([a-zA-Z_][a-zA-Z0-9_]*)(?::-([^}]*))?\}|\$([a-zA-Z_][a-zA-Z0-9_]*)/g;
 
 /**
  * Finds the closing quote of a value that starts with `"` or `'`. Inside double
@@ -110,12 +112,7 @@ class ENVParser implements ConfigParser {
         const equalsIndex = keyValueLine.indexOf('=');
         if (equalsIndex === -1) {
           // Invalid line
-          throw new ParseError(
-            `Invalid line: expected key=value pair`,
-            file,
-            lineNum,
-            line.length
-          );
+          throw new ParseError(`Invalid line: expected key=value pair`, file, lineNum, line.length);
         }
 
         const key = keyValueLine.substring(0, equalsIndex).trim();
@@ -123,7 +120,11 @@ class ENVParser implements ConfigParser {
         let value = rawValue.trimEnd();
 
         let quoted = readQuoted(value);
-        if (quoted === undefined && (value[0] === '"' || value[0] === "'") && closingQuote(value) === -1) {
+        if (
+          quoted === undefined &&
+          (value[0] === '"' || value[0] === "'") &&
+          closingQuote(value) === -1
+        ) {
           // Multi-line value: the quote closes on the first later line that contains it
           for (let j = i + 1; j < lines.length; j++) {
             const candidate = `${rawValue}\n${lines.slice(i + 1, j + 1).join('\n')}`;
@@ -147,8 +148,10 @@ class ENVParser implements ConfigParser {
           if (commentIndex >= 0) {
             value = value.substring(0, commentIndex).trim();
           }
-        } else if ((value.startsWith('"') && value.endsWith('"')) ||
-                   (value.startsWith("'") && value.endsWith("'"))) {
+        } else if (
+          (value.startsWith('"') && value.endsWith('"')) ||
+          (value.startsWith("'") && value.endsWith("'"))
+        ) {
           value = value.substring(1, value.length - 1);
         }
 
@@ -169,7 +172,10 @@ class ENVParser implements ConfigParser {
       if (error instanceof ParseError) {
         throw error;
       }
-      throw new ParseError(`ENV parsing error: ${error instanceof Error ? error.message : String(error)}`, file);
+      throw new ParseError(
+        `ENV parsing error: ${error instanceof Error ? error.message : String(error)}`,
+        file
+      );
     }
   }
 
@@ -304,8 +310,16 @@ class ENVParser implements ConfigParser {
     if (typeof value === 'string') {
       const str = value;
       // Quote if contains special characters
-      if (str.includes(' ') || str.includes('#') || str.includes('=') || str.includes('$') ||
-          str !== str.trim() || /[\r\n]/.test(str) || str.startsWith('"') || str.startsWith("'")) {
+      if (
+        str.includes(' ') ||
+        str.includes('#') ||
+        str.includes('=') ||
+        str.includes('$') ||
+        str !== str.trim() ||
+        /[\r\n]/.test(str) ||
+        str.startsWith('"') ||
+        str.startsWith("'")
+      ) {
         // Escape backslashes, quotes and `$` references so the value reads back literally
         const escaped = str.replace(/["\\]/g, '\\$&').replace(/\$(?=[{a-zA-Z_])/g, '\\$');
         return `"${escaped}"`;

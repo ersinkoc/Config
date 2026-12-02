@@ -475,7 +475,7 @@ describe('EventBus', () => {
       eventBus.emit('test', {});
 
       // Wait for async operations
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await new Promise((resolve) => setTimeout(resolve, 10));
 
       expect(handler).toHaveBeenCalled();
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Async error occurred'));

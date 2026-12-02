@@ -12,11 +12,11 @@ const distDir = './dist';
 
 // Size limits in bytes
 const LIMITS = {
-  'index.js': 60 * 1024,      // 60KB
-  'index.cjs': 60 * 1024,     // 60KB
+  'index.js': 60 * 1024, // 60KB
+  'index.cjs': 60 * 1024, // 60KB
   'plugins/index.js': 40 * 1024, // 40KB
   'plugins/index.cjs': 40 * 1024, // 40KB
-  TOTAL: 200 * 1024,          // 200KB total
+  TOTAL: 200 * 1024, // 200KB total
 };
 
 function formatBytes(bytes) {
@@ -67,7 +67,9 @@ function checkBundleSize() {
   const isTotalWithinLimit = totalSize <= LIMITS.TOTAL;
 
   console.log(`\n💾 Total Bundle Size:`);
-  console.log(`   Size: ${formatBytes(totalSize)} / ${formatBytes(LIMITS.TOTAL)} (${totalPercentage}%)`);
+  console.log(
+    `   Size: ${formatBytes(totalSize)} / ${formatBytes(LIMITS.TOTAL)} (${totalPercentage}%)`
+  );
 
   if (isTotalWithinLimit) {
     console.log(`   ✅ Within total limit`);

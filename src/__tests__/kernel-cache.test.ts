@@ -99,9 +99,9 @@ describe('LRUCache', () => {
       const smallCache = new LRUCache(3);
       smallCache.set('key1', 'value1');
       // Small delay to ensure different timestamps
-      await new Promise(resolve => setTimeout(resolve, 2));
+      await new Promise((resolve) => setTimeout(resolve, 2));
       smallCache.set('key2', 'value2');
-      await new Promise(resolve => setTimeout(resolve, 2));
+      await new Promise((resolve) => setTimeout(resolve, 2));
       smallCache.set('key3', 'value3');
 
       // Access key1 to make it more recent than key2 and key3
@@ -116,7 +116,6 @@ describe('LRUCache', () => {
       expect(smallCache.get('key4')).toBe('value4');
       expect(smallCache.size()).toBe(3);
     });
-
   });
 
   describe('get', () => {
@@ -146,9 +145,9 @@ describe('LRUCache', () => {
       const smallCache = new LRUCache(3);
       smallCache.set('key1', 'value1');
       // Small delay to ensure different timestamps
-      await new Promise(resolve => setTimeout(resolve, 2));
+      await new Promise((resolve) => setTimeout(resolve, 2));
       smallCache.set('key2', 'value2');
-      await new Promise(resolve => setTimeout(resolve, 2));
+      await new Promise((resolve) => setTimeout(resolve, 2));
       smallCache.set('key3', 'value3');
 
       // Access key1 to make it more recent than key2 and key3
@@ -501,9 +500,9 @@ describe('LRUCache', () => {
       const smallCache = new LRUCache(3);
       // Add entries
       smallCache.set('key1', 'value1');
-      await new Promise(resolve => setTimeout(resolve, 2));
+      await new Promise((resolve) => setTimeout(resolve, 2));
       smallCache.set('key2', 'value2');
-      await new Promise(resolve => setTimeout(resolve, 2));
+      await new Promise((resolve) => setTimeout(resolve, 2));
       smallCache.set('key3', 'value3');
 
       expect(smallCache.size()).toBe(3);

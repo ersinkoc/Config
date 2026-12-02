@@ -171,7 +171,10 @@ export class PluginError extends ConfigError {
    * @param message - Error message
    * @param pluginName - Name of the plugin that caused the error
    */
-  constructor(message: string, public readonly pluginName: string) {
+  constructor(
+    message: string,
+    public readonly pluginName: string
+  ) {
     super(message, 'PLUGIN_ERROR', { pluginName });
     this.name = 'PluginError';
   }

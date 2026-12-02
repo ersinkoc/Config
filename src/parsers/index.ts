@@ -88,9 +88,7 @@ export class ParserRegistry {
     const [pathWithoutQuery = ''] = filePath.split('?');
 
     // Try to match the longest known extension first (for cases like .tar.gz)
-    const knownExtensions = Array.from(this.parsers.keys()).sort(
-      (a, b) => b.length - a.length
-    );
+    const knownExtensions = Array.from(this.parsers.keys()).sort((a, b) => b.length - a.length);
 
     for (const ext of knownExtensions) {
       if (pathWithoutQuery.toLowerCase().endsWith(ext)) {
