@@ -309,6 +309,28 @@ describe('envParser', () => {
   });
 
   describe('regressions', () => {
+    it('expands earlier file variables first and leaves single-quoted values literal', () => {
+      const env = "LITERAL='$HOME'\nHOST=db.local\nURL=postgres://${HOST}:5432\nESCAPED=\\$HOME\nLATER=$NEXT\nNEXT=n";
+      expect(envParser.parse(env, '.env', { HOME: '/home/u', HOST: 'from-process', NEXT: 'env' })).toEqual({
+        LITERAL: '$HOME',
+        HOST: 'db.local',
+        URL: 'postgres://db.local:5432',
+        ESCAPED: '$HOME',
+        LATER: 'env',
+        NEXT: 'n',
+      });
+    });
+
+    it('reads multi-line quoted values and keeps quoted whitespace', () => {
+      const env = 'KEY="-----BEGIN-----\r\nabc\r\n-----END-----" # pem\r\nPAD="  x  "\r\nOPEN="abc\r\nNEXT="y"';
+      expect(envParser.parse(env, '.env', {})).toEqual({
+        KEY: '-----BEGIN-----\nabc\n-----END-----',
+        PAD: '  x  ',
+        OPEN: '"abc',
+        NEXT: 'y',
+      });
+    });
+
     it('drops an inline comment after a quoted value', () => {
       const env = 'HOST="db.local" # primary\nNAME=\'my app\' # label\nCOLOR="#fff"#c';
       expect(envParser.parse(env, '.env', {})).toEqual({ HOST: 'db.local', NAME: 'my app', COLOR: '#fff' });

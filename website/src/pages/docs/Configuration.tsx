@@ -467,7 +467,7 @@ const config = await loadConfig({
               <tr>
                 <td className={cell}><code>.ini</code></td>
                 <td className={cell}>INI</td>
-                <td className={cell}>Sections, key-value pairs</td>
+                <td className={cell}>Sections, key-value pairs, quoted values, indented multi-line values</td>
               </tr>
               <tr>
                 <td className={cell}><code>.env</code></td>

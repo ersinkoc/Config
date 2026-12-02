@@ -353,6 +353,20 @@ port=5432
   });
 
   describe('regressions', () => {
+    it('continues a value on lines indented deeper than its key', () => {
+      const ini = '[app]\ndesc = first line\n    second line\n\tkey = value text\nname = x\n[db]\n  host = h\n  port = 5432';
+      expect(iniParser.parse(ini, 'config.ini')).toEqual({
+        app: { desc: 'first line\nsecond line\nkey = value text', name: 'x' },
+        db: { host: 'h', port: 5432 },
+      });
+    });
+
+    it('keeps whitespace, quotes and backslashes of quoted values', () => {
+      expect(iniParser.parse('a = " 42 "\nb = "C:\\\\dir\\\\"', 'config.ini')).toEqual({ a: ' 42 ', b: 'C:\\dir\\' });
+      const data = { pad: '  padded  ', tab: '\tx', quoted: '"q"', single: "'s'", end: 'a b\\' };
+      expect(iniParser.parse(iniParser.stringify(data), 'config.ini')).toEqual(data);
+    });
+
     it('does not write through [__proto__] or [x.__proto__] sections', () => {
       const result = iniParser.parse(
         '__proto__=1\n[__proto__]\niniPolluted=yes\n[a.__proto__]\niniNested=yes\n',

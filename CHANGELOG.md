@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `.env` (behaviour change): variable expansion now follows dotenv-expand. Single-quoted values are literal (`'$HOME'` stays `$HOME`; it used to expand), `${VAR}`/`$VAR` resolve from variables defined earlier in the same file before `process.env` (it used to read only `process.env`), `\$` is a literal `$`, and substituted text is no longer expanded a second time.
+- `.env`: quoted values spanning several lines (for example a PEM key in double quotes), which the documentation lists as supported, threw `Invalid line`. A quote now closes on the first later line that contains it; an unclosed quote keeps the old single-line reading.
+- `.env`: `envParser.stringify()` output did not parse back for values with leading or trailing whitespace, newlines, `${VAR}`/`$VAR` text or backslashes. Quoted values now keep their whitespace, and inside double quotes `\\`, `\"` and `\$` read as a literal backslash, quote and `$` (the forms `stringify` now writes).
+- `.env` (behaviour change): quoted values keep leading and trailing whitespace (`A=" x "` is `' x '`, it used to be `'x'`), and `\\` inside double quotes is now one backslash.
+- INI (behaviour change): a line indented deeper than its key now continues that key's value (multi-line values, as in Python's `configparser`), with the indentation removed. Such a line used to start a new key when it contained `=`, and otherwise kept its indentation. Keys indented to the same depth are unaffected.
+- INI: `iniParser.stringify()` output did not parse back for strings with leading or trailing whitespace, strings starting with a quote, or backslashes before a closing quote. Quoted values now keep their exact contents (behaviour change: `a = " x "` is `' x '`, it used to be `'x'`), and `\\` inside double quotes reads as a literal backslash.
+
 ## [2.1.1] - 2026-12-02
 
 ### Fixed

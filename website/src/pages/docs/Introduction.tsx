@@ -181,11 +181,13 @@ const config = await loadConfig({
             multi-line strings. No @iarna/toml dependency.
           </li>
           <li>
-            <strong>INI Parser:</strong> Standard INI format with sections, values, and comment support.
+            <strong>INI Parser:</strong> Sections (nested with dots), quoted values, comments and indented
+            multi-line values.
           </li>
           <li>
             <strong>.env Parser:</strong> Quoted and multi-line values, <code>export</code> lines, comments and
-            <code>$VAR</code> / <code>{'${VAR:-default}'}</code> expansion.
+            <code>$VAR</code> / <code>{'${VAR:-default}'}</code> expansion (earlier variables in the file first, then
+            the environment; single-quoted values are literal).
           </li>
           <li>
             <strong>Deep Merge:</strong> Intelligent deep merge with configurable strategies for objects,

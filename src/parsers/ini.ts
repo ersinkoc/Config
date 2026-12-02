@@ -25,9 +25,10 @@ function ownSection(target: Record<string, unknown>, part: string): Record<strin
 
 /**
  * Extracts a quoted value (`"..."` or `'...'`), so `;` and `#` inside the quotes
- * are kept, and drops an inline comment after the closing quote. `\"` inside
- * double quotes is a literal quote (the form `stringify` writes). Returns
- * `undefined` when the value is not a single quoted string.
+ * are kept, and drops an inline comment after the closing quote. Inside double
+ * quotes `\"` is a literal quote and `\\` a literal backslash (the forms
+ * `stringify` writes); single quotes have no escapes. Returns `undefined` when
+ * the value is not a single quoted string.
  */
 function readQuoted(value: string): string | undefined {
   const quote = value[0];
@@ -35,7 +36,7 @@ function readQuoted(value: string): string | undefined {
     return undefined;
   }
   for (let i = 1; i < value.length; i++) {
-    if (quote === '"' && value[i] === '\\' && value[i + 1] === '"') {
+    if (quote === '"' && value[i] === '\\' && (value[i + 1] === '"' || value[i + 1] === '\\')) {
       i++;
       continue;
     }
@@ -45,7 +46,7 @@ function readQuoted(value: string): string | undefined {
         return undefined;
       }
       const inner = value.substring(1, i);
-      return quote === '"' ? inner.replace(/\\"/g, '"') : inner;
+      return quote === '"' ? inner.replace(/\\(["\\])/g, '$1') : inner;
     }
   }
   return undefined;
@@ -81,6 +82,8 @@ class INIParser implements ConfigParser {
       let currentSection = '';
       let currentKey: string | null = null;
       let currentValue = '';
+      let currentQuoted = false;
+      let keyIndent = 0;
       let isInValue = false;
 
       for (let i = 0; i < lines.length; i++) {
@@ -95,11 +98,19 @@ class INIParser implements ConfigParser {
           continue;
         }
 
+        // A line indented deeper than its key continues the value (multi-line value)
+        const indent = line.length - line.trimStart().length;
+        if (isInValue && currentKey && indent > keyIndent) {
+          currentValue += '\n' + trimmedLine;
+          currentQuoted = false;
+          continue;
+        }
+
         // Check for section header
         if (trimmedLine.startsWith('[')) {
           // Save previous value before switching sections
           if (isInValue && currentKey) {
-            this.setValue(result, currentSection, currentKey, currentValue);
+            this.setValue(result, currentSection, currentKey, currentValue, currentQuoted);
             isInValue = false;
           }
 
@@ -128,20 +139,13 @@ class INIParser implements ConfigParser {
           continue;
         }
 
-        // Check for continuation (multi-line value)
-        if (isInValue && (trimmedLine.startsWith(' ') || trimmedLine.startsWith('\t'))) {
-          // Continuation line
-          currentValue += '\n' + trimmedLine.substring(1);
-          continue;
-        }
-
         // Check for key-value pair
         const equalsIndex = line.indexOf('=');
         if (equalsIndex > 0) {
           // We found a complete key-value pair
           if (isInValue && currentKey) {
             // Save previous value
-            this.setValue(result, currentSection, currentKey, currentValue);
+            this.setValue(result, currentSection, currentKey, currentValue, currentQuoted);
           }
 
           const key = line.substring(0, equalsIndex).trim();
@@ -172,10 +176,13 @@ class INIParser implements ConfigParser {
 
           currentKey = key;
           currentValue = value;
+          currentQuoted = quoted !== undefined;
+          keyIndent = indent;
           isInValue = true;
         } else if (isInValue && currentKey) {
           // We're in the middle of a multi-line value
           currentValue += '\n' + line;
+          currentQuoted = false;
         } else {
           // Invalid line
           throw new ParseError(
@@ -189,7 +196,7 @@ class INIParser implements ConfigParser {
 
       // Save last value
       if (isInValue && currentKey) {
-        this.setValue(result, currentSection, currentKey, currentValue);
+        this.setValue(result, currentSection, currentKey, currentValue, currentQuoted);
       }
 
       return result;
@@ -222,10 +229,11 @@ class INIParser implements ConfigParser {
     result: Record<string, unknown>,
     section: string,
     key: string,
-    value: string
+    value: string,
+    quoted = false
   ): void {
     // Convert value to appropriate type
-    const parsedValue = this.parseValue(value);
+    const parsedValue = this.parseValue(value, quoted);
 
     if (!section) {
       // Top-level value
@@ -243,9 +251,9 @@ class INIParser implements ConfigParser {
     }
   }
 
-  private parseValue(value: string): unknown {
-    // Trim whitespace
-    const trimmed = value.trim();
+  private parseValue(value: string, quoted = false): unknown {
+    // Trim whitespace (a quoted value keeps its exact contents)
+    const trimmed = quoted ? value : value.trim();
 
     // Try to parse as boolean
     if (trimmed.toLowerCase() === 'true') {
@@ -329,9 +337,10 @@ class INIParser implements ConfigParser {
     if (typeof value === 'string') {
       // Check if string needs quotes
       const str = value;
-      if (str.includes(' ') || str.includes(';') || str.includes('#') || str.includes('=')) {
-        // Escape quotes and wrap in double quotes
-        return `"${str.replace(/"/g, '\\"')}"`;
+      if (str.includes(' ') || str.includes(';') || str.includes('#') || str.includes('=') ||
+          str !== str.trim() || str.startsWith('"') || str.startsWith("'")) {
+        // Escape backslashes and quotes and wrap in double quotes
+        return `"${str.replace(/["\\]/g, '\\$&')}"`;
       }
       return str;
     }

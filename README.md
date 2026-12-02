@@ -78,6 +78,26 @@ Values are coerced to the type of the value they replace; an impossible conversi
 
 `.env` files in `cwd` are read as additional variables (`process.env` wins); only prefixed entries are applied. Use `envPrefix: 'CUSTOM_'`, `envSeparator: '_'`, or `envPrefix: false` to customize or disable this.
 
+### `.env` and INI syntax
+
+```bash
+# .env
+HOST=db.local                       # unquoted: trimmed; ` #` starts a comment
+URL="postgres://${HOST}:5432"       # → postgres://db.local:5432
+LITERAL='$HOME stays as written'    # single quotes: no expansion, no escapes
+PRICE="\$5, a \"quote\", C:\\dir"  # double quotes: \$  \"  \\ are escapes
+KEY="-----BEGIN KEY-----
+...
+-----END KEY-----"                  # quoted values may span lines
+```
+
+- **Expansion** (`.env`): `$VAR`, `${VAR}` and `${VAR:-default}` resolve from variables defined earlier in the same file, then from `process.env`; missing or empty values become the default or `''`. Substituted text is not expanded again, and `\$` is a literal `$` outside single quotes.
+- **Multi-line values**: in `.env`, a quoted value continues until the first later line containing its closing quote (an unclosed quote is read as plain text). In INI, a line indented deeper than its key continues the value (as in Python's `configparser`); indentation is removed.
+- **Comments**: `.env` lines starting with `#`, or ` #` after a value; INI lines starting with `;` or `#`, or `;`/`#` after a value. Inside quotes, `;` and `#` are text, and a comment may follow the closing quote.
+- **INI quoting**: `"..."` (escapes `\"` and `\\`) or `'...'` (no escapes). Quoted values keep leading and trailing whitespace; unquoted values are trimmed.
+- **Types**: `true`/`false` (and in INI `yes`/`no`/`on`/`off`) become booleans and plain numbers become numbers, quoted or not (`PORT="8080"` is `8080`). Everything else is a string.
+- **Round-trip**: `parse(stringify(data))` returns `data` for strings with spaces, quotes, `;`, `#`, `=`, `$`, backslashes, newlines (`.env` only) and unicode, and for numbers and booleans. Strings that look like numbers or booleans come back converted, INI has no arrays or multi-line strings (arrays are written comma-separated and read back as one string), and `.env` is flat.
+
 ### TypeScript configuration
 
 ```typescript
