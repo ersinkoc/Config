@@ -190,7 +190,10 @@ const stamp: ConfigPlugin = {
   name: 'stamp',
   version: '1.0.0',
   install(kernel) {
-    kernel.on('config:loaded', ({ files }) => console.log('loaded', files));
+    kernel.on('config:loaded', data => {
+      const { files } = data as { files: string[] }; // event payloads are `unknown`
+      console.log('loaded', files);
+    });
   },
   onBeforeLoad: options => options,                 // adjust load options
   onAfterParse: (data, format) => data,             // per file
