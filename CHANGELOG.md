@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- INI: a `[__proto__]` (or `[name.__proto__]`) section wrote its keys onto `Object.prototype`, polluting every object in the process. Section and key names are now always stored as own properties of the parsed result.
+- INI: `;` and `#` inside quoted values were treated as comment starts, so `password = "p;ss"` parsed as `"p` and `iniParser.stringify()` output did not parse back. Quoted values now keep their contents, a comment after the closing quote is dropped, and `\"` reads as a literal quote.
+- INI: `iniParser.stringify()` wrote a key that followed a nested object after that object's `[section]` header, so it parsed back inside the wrong section. Plain keys are now written before nested sections.
+- `.env`: a quoted value followed by an inline comment (`HOST="db" # primary`) kept the quotes and the comment in the value, and `\"` written by `envParser.stringify()` was not read back as a quote. Both now parse as expected.
+
 ## [2.1.0] - 2026-12-02
 
 ### Changed

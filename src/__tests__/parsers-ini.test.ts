@@ -351,4 +351,32 @@ port=5432
       });
     });
   });
+
+  describe('regressions', () => {
+    it('does not write through [__proto__] or [x.__proto__] sections', () => {
+      const result = iniParser.parse(
+        '__proto__=1\n[__proto__]\niniPolluted=yes\n[a.__proto__]\niniNested=yes\n',
+        'config.ini'
+      );
+
+      expect(({} as Record<string, unknown>).iniPolluted).toBeUndefined();
+      expect(({} as Record<string, unknown>).iniNested).toBeUndefined();
+      expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+      expect(Object.getOwnPropertyDescriptor(result, '__proto__')?.value).toEqual({ iniPolluted: true });
+    });
+
+    it('keeps ; and # inside quoted values', () => {
+      expect(iniParser.parse('color = "#fff" ; comment\nsep = \';\' # comment', 'config.ini')).toEqual({
+        color: '#fff',
+        sep: ';',
+      });
+      const data = { url: 'http://x/#top', db: { password: 'p;ss#word', motd: 'say "hi" now' } };
+      expect(iniParser.parse(iniParser.stringify(data), 'config.ini')).toEqual(data);
+    });
+
+    it('stringifies keys that follow a nested object into the right section', () => {
+      const data = { db: { host: 'h' }, port: 8080, server: { tls: { on: true }, name: 'web' } };
+      expect(iniParser.parse(iniParser.stringify(data), 'config.ini')).toEqual(data);
+    });
+  });
 });

@@ -7,6 +7,34 @@
 import type { ConfigParser } from '../types.js';
 import { ParseError } from '../errors.js';
 
+/**
+ * Extracts a quoted value (`"..."` or `'...'`) followed by nothing or by an
+ * inline `#` comment. `\"` inside double quotes is a literal quote (the form
+ * `stringify` writes). Returns `undefined` when the value is not a single
+ * quoted string.
+ */
+function readQuoted(value: string): string | undefined {
+  const quote = value[0];
+  if (quote !== '"' && quote !== "'") {
+    return undefined;
+  }
+  for (let i = 1; i < value.length; i++) {
+    if (quote === '"' && value[i] === '\\' && value[i + 1] === '"') {
+      i++;
+      continue;
+    }
+    if (value[i] === quote) {
+      const rest = value.substring(i + 1).trim();
+      if (rest !== '' && !rest.startsWith('#')) {
+        return undefined;
+      }
+      const inner = value.substring(1, i);
+      return quote === '"' ? inner.replace(/\\"/g, '"') : inner;
+    }
+  }
+  return undefined;
+}
+
 //==============================================================================
 // Parser
 //==============================================================================
@@ -74,18 +102,18 @@ class ENVParser implements ConfigParser {
         const key = keyValueLine.substring(0, equalsIndex).trim();
         let value = keyValueLine.substring(equalsIndex + 1).trim();
 
-        // Remove inline comments (but not in quoted strings)
-        if (!((value.startsWith('"') && value.includes('"')) ||
-              (value.startsWith("'") && value.includes("'")))) {
+        const quoted = readQuoted(value);
+        if (quoted !== undefined) {
+          // Quoted value; an inline comment after the closing quote is dropped
+          value = quoted;
+        } else if (!value.startsWith('"') && !value.startsWith("'")) {
+          // Remove inline comments
           const commentIndex = value.indexOf(' #');
           if (commentIndex >= 0) {
             value = value.substring(0, commentIndex).trim();
           }
-        }
-
-        // Parse quoted values
-        if ((value.startsWith('"') && value.endsWith('"')) ||
-            (value.startsWith("'") && value.endsWith("'"))) {
+        } else if ((value.startsWith('"') && value.endsWith('"')) ||
+                   (value.startsWith("'") && value.endsWith("'"))) {
           value = value.substring(1, value.length - 1);
         }
 

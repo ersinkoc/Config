@@ -307,4 +307,16 @@ describe('envParser', () => {
       expect(reparsed).toEqual(parsed);
     });
   });
+
+  describe('regressions', () => {
+    it('drops an inline comment after a quoted value', () => {
+      const env = 'HOST="db.local" # primary\nNAME=\'my app\' # label\nCOLOR="#fff"#c';
+      expect(envParser.parse(env, '.env', {})).toEqual({ HOST: 'db.local', NAME: 'my app', COLOR: '#fff' });
+    });
+
+    it('reads escaped double quotes written by stringify', () => {
+      const data = { MOTD: 'say "hi" now' };
+      expect(envParser.parse(envParser.stringify(data), '.env', {})).toEqual(data);
+    });
+  });
 });

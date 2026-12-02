@@ -6,6 +6,50 @@
 
 import type { ConfigParser } from '../types.js';
 import { ParseError } from '../errors.js';
+import { writeOwn } from '../utils/path.js';
+
+/**
+ * Returns the own child table `part` of `target`, creating it when missing.
+ * Inherited members (`__proto__`, `constructor`) are never followed, so a
+ * section such as `[__proto__]` cannot reach `Object.prototype`.
+ */
+function ownSection(target: Record<string, unknown>, part: string): Record<string, unknown> {
+  const existing = Object.hasOwn(target, part) ? target[part] : undefined;
+  if (existing && typeof existing === 'object') {
+    return existing as Record<string, unknown>;
+  }
+  const created: Record<string, unknown> = {};
+  writeOwn(target, part, created);
+  return created;
+}
+
+/**
+ * Extracts a quoted value (`"..."` or `'...'`), so `;` and `#` inside the quotes
+ * are kept, and drops an inline comment after the closing quote. `\"` inside
+ * double quotes is a literal quote (the form `stringify` writes). Returns
+ * `undefined` when the value is not a single quoted string.
+ */
+function readQuoted(value: string): string | undefined {
+  const quote = value[0];
+  if (quote !== '"' && quote !== "'") {
+    return undefined;
+  }
+  for (let i = 1; i < value.length; i++) {
+    if (quote === '"' && value[i] === '\\' && value[i + 1] === '"') {
+      i++;
+      continue;
+    }
+    if (value[i] === quote) {
+      const rest = value.substring(i + 1).trim();
+      if (rest !== '' && !rest.startsWith(';') && !rest.startsWith('#')) {
+        return undefined;
+      }
+      const inner = value.substring(1, i);
+      return quote === '"' ? inner.replace(/\\"/g, '"') : inner;
+    }
+  }
+  return undefined;
+}
 
 //==============================================================================
 // Parser
@@ -78,10 +122,7 @@ class INIParser implements ConfigParser {
           let target = result;
           const parts = sectionName.split('.');
           for (const part of parts) {
-            if (!target[part] || typeof target[part] !== 'object') {
-              target[part] = {};
-            }
-            target = target[part] as Record<string, unknown>;
+            target = ownSection(target, part);
           }
 
           continue;
@@ -106,22 +147,27 @@ class INIParser implements ConfigParser {
           const key = line.substring(0, equalsIndex).trim();
           let value = line.substring(equalsIndex + 1).trim();
 
-          // Remove inline comment
-          const commentIndex = value.indexOf(';');
-          if (commentIndex >= 0) {
-            value = value.substring(0, commentIndex).trim();
-          }
+          // Quoted values keep `;` and `#`; anything after the closing quote is a comment
+          const quoted = readQuoted(value);
+          if (quoted !== undefined) {
+            value = quoted;
+          } else {
+            // Remove inline comment
+            const commentIndex = value.indexOf(';');
+            if (commentIndex >= 0) {
+              value = value.substring(0, commentIndex).trim();
+            }
 
-          // Remove # comments (but not if # is in a quoted string)
-          const hashIndex = value.indexOf('#');
-          if (hashIndex >= 0) {
-            value = value.substring(0, hashIndex).trim();
-          }
+            // Remove # comments
+            const hashIndex = value.indexOf('#');
+            if (hashIndex >= 0) {
+              value = value.substring(0, hashIndex).trim();
+            }
 
-          // Parse quoted values
-          if ((value.startsWith('"') && value.endsWith('"')) ||
-              (value.startsWith("'") && value.endsWith("'"))) {
-            value = value.substring(1, value.length - 1);
+            if ((value.startsWith('"') && value.endsWith('"')) ||
+                (value.startsWith("'") && value.endsWith("'"))) {
+              value = value.substring(1, value.length - 1);
+            }
           }
 
           currentKey = key;
@@ -183,20 +229,17 @@ class INIParser implements ConfigParser {
 
     if (!section) {
       // Top-level value
-      result[key] = parsedValue;
+      writeOwn(result, key, parsedValue);
     } else {
       // Section value
       let target = result;
       const parts = section.split('.');
 
       for (const part of parts) {
-        if (!target[part] || typeof target[part] !== 'object') {
-          target[part] = {};
-        }
-        target = target[part] as Record<string, unknown>;
+        target = ownSection(target, part);
       }
 
-      target[key] = parsedValue;
+      writeOwn(target, key, parsedValue);
     }
   }
 
@@ -246,10 +289,14 @@ class INIParser implements ConfigParser {
     const spaces = '  '.repeat(indent);
 
     if (typeof data === 'object' && !Array.isArray(data)) {
+      // Scalars first: a key written after a `[section]` header would belong to that section
+      const isSection = (value: unknown): boolean =>
+        value !== null && typeof value === 'object' && !Array.isArray(value);
       const entries = Object.entries(data as Record<string, unknown>);
+      entries.sort(([, a], [, b]) => Number(isSection(a)) - Number(isSection(b)));
 
       for (const [key, value] of entries) {
-        if (value && typeof value === 'object' && !Array.isArray(value)) {
+        if (isSection(value)) {
           // Nested object - create a new section
           const newSection = section ? `${section}.${key}` : key;
           lines.push('');
