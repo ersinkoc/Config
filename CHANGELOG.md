@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Parse errors no longer quote configuration values: TOML reported an unquoted value as `Invalid value 'sk_live_…'`, and JSON passed on V8's source excerpt (`..."api_key": sk_live_9f"...`), so a mistyped secret ended up in logs. TOML now says `Invalid value (strings must be quoted)` with the line and column; JSON drops the excerpt.
+
 ## [2.2.2] - 2026-12-03
 
 ### Fixed

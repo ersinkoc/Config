@@ -32,7 +32,11 @@ class JSONParser implements ConfigParser {
       return JSON.parse(content);
     } catch (error) {
       // Try to extract line and column from error
-      const message = error instanceof Error && error.message ? error.message : 'Invalid JSON';
+      // V8 quotes the source around the error ("...": sk_live_9f"...); drop that
+      // excerpt so a mistyped secret does not end up in logs.
+      const message = (
+        error instanceof Error && error.message ? error.message : 'Invalid JSON'
+      ).replace(/, (?:\.\.\.)?"[\s\S]*"(?:\.\.\.)? is not valid JSON$/, ' is not valid JSON');
       const match = message.match(/position (\d+)/i);
 
       if (match && match[1]) {

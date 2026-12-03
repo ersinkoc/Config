@@ -521,7 +521,8 @@ class TomlDocumentParser {
 
     if (FLOAT_RE.test(token)) return Number(token.replace(/_/g, ''));
 
-    return this.fail(`Invalid value '${token}'`, at);
+    // The token is not echoed: an unquoted value is often a secret (api_key = sk_...).
+    return this.fail('Invalid value (strings must be quoted)', at);
   }
 
   private convertInteger(digits: string, at: number): number | bigint {
