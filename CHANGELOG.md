@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `.env`: `${VAR}`/`$VAR` expansion read inherited `Object.prototype` members, so `${toString:-x}` expanded to `function toString() { [native code] }` instead of the default (and `$constructor` to `function Object() ...`). Only variables actually set are expanded now.
+- `.env`: a `__proto__=...` line was silently dropped; it is now kept as an own key, as the YAML, TOML, INI and JSON parsers already do.
+- `interpolationPlugin`: `${env:NAME}` read inherited `Object.prototype` members of the environment object, so `${env:toString:-x}` resolved to a function (a whole-value reference put the function itself into the configuration) instead of the fallback. Only variables actually set are read now.
+
 ## [2.2.1] - 2026-12-02
 
 ### Documentation

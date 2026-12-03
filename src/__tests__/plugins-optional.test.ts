@@ -460,6 +460,17 @@ describe('interpolationPlugin', () => {
     });
   });
 
+  describe('env references', () => {
+    it('does not resolve Object.prototype members as environment variables', () => {
+      const plugin = interpolationPlugin({ env: {} });
+      const result = plugin.onAfterMerge!({
+        a: '${env:toString:-fallback}',
+        b: 'x${env:constructor:-y}',
+      });
+      expect(result).toEqual({ a: 'fallback', b: 'xy' });
+    });
+  });
+
   describe('default export', () => {
     it('should export default plugin instance', () => {
       expect(interpolationDefault).toBeDefined();

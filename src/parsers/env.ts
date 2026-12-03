@@ -6,6 +6,7 @@
 
 import type { ConfigParser } from '../types.js';
 import { ParseError } from '../errors.js';
+import { writeOwn } from '../utils/path.js';
 
 /** Escapes and references in a double-quoted value: `\\`, `\"`, `\$`, `${VAR:-default}`, `$VAR`. */
 const DOUBLE_QUOTED_PATTERN =
@@ -164,7 +165,7 @@ class ENVParser implements ConfigParser {
         // Convert to appropriate type
         const parsedValue = this.parseValue(value, quote !== '');
 
-        result[key] = parsedValue;
+        writeOwn(result, key, parsedValue);
       }
 
       return result;
@@ -222,7 +223,11 @@ class ENVParser implements ConfigParser {
           return escaped;
         }
         const name = braced ?? bare ?? '';
-        const current = defined.has(name) ? defined.get(name) : env[name];
+        const current = defined.has(name)
+          ? defined.get(name)
+          : Object.hasOwn(env, name)
+            ? env[name]
+            : undefined;
         if (current !== undefined && current !== '') {
           return current;
         }

@@ -348,5 +348,17 @@ describe('envParser', () => {
       const data = { MOTD: 'say "hi" now' };
       expect(envParser.parse(envParser.stringify(data), '.env', {})).toEqual(data);
     });
+
+    it('does not expand Object.prototype members as variables', () => {
+      const result = envParser.parse('A=${toString:-fallback}\nB=$constructor', '.env', {});
+      expect(result).toEqual({ A: 'fallback', B: '' });
+    });
+
+    it('keeps a __proto__ key as an own property', () => {
+      const result = envParser.parse('__proto__=x\nA=1', '.env', {});
+      expect(Object.keys(result)).toEqual(['__proto__', 'A']);
+      expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+      expect(Object.getOwnPropertyDescriptor(result, '__proto__')?.value).toBe('x');
+    });
   });
 });

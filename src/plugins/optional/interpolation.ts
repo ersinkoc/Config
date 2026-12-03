@@ -66,7 +66,8 @@ export function interpolationPlugin(options: InterpolationOptions = {}): ConfigP
           if (!allowEnv) {
             throw interpolationError(`Environment references are disabled: ${reference}`, at);
           }
-          value = env[reference.slice(4)];
+          const name = reference.slice(4);
+          value = Object.hasOwn(env, name) ? env[name] : undefined;
         } else if (!reference) {
           throw interpolationError('Empty reference', at);
         } else {
