@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-12-03
+
 ### Fixed
 - `.env`: `${VAR}`/`$VAR` expansion read inherited `Object.prototype` members, so `${toString:-x}` expanded to `function toString() { [native code] }` instead of the default (and `$constructor` to `function Object() ...`). Only variables actually set are expanded now.
 - `.env`: a `__proto__=...` line was silently dropped; it is now kept as an own key, as the YAML, TOML, INI and JSON parsers already do.
