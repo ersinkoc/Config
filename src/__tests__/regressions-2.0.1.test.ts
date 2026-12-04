@@ -196,3 +196,81 @@ describe('onDestroy is called (2.0.1)', () => {
     expect(kernel.plugins.list()).toEqual([]);
   });
 });
+
+describe('a plugin onError that fails', () => {
+  async function warnings(run: () => Promise<unknown>): Promise<string[]> {
+    const seen: string[] = [];
+    const listener = (warning: Error): void => {
+      seen.push(warning.message);
+    };
+    process.on('warning', listener);
+    try {
+      await run();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    } finally {
+      process.off('warning', listener);
+    }
+    return seen;
+  }
+
+  it('does not replace the hook error the caller gets', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cfg-onerror-'));
+    try {
+      writeFileSync(join(dir, 'app.config.json'), '{}');
+      let message = '';
+      const seen = await warnings(() =>
+        loadConfig({
+          name: 'app',
+          cwd: dir,
+          plugins: [
+            {
+              name: 'p',
+              version: '1.0.0',
+              install() {},
+              onAfterParse() {
+                throw new Error('hook failed');
+              },
+              onError() {
+                throw new Error('onError failed');
+              },
+            },
+          ],
+        }).catch((error: Error) => {
+          message = error.message;
+        })
+      );
+      expect(message).toBe("Plugin 'p' failed in onAfterParse: hook failed");
+      expect(seen).toContain("@oxog/config plugin 'p' onError failed: onError failed");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('is not an unhandled rejection after an async onDestroy fails', async () => {
+    const unhandled: unknown[] = [];
+    const probe = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', probe);
+    try {
+      const kernel = createKernel({ name: 'k', env: 'test', config: {} });
+      kernel.plugins.use({
+        name: 'd',
+        version: '1.0.0',
+        install() {},
+        onDestroy: () => Promise.reject(new Error('destroy failed')),
+        // An async onError: the type says `void`, but a returned promise must still be handled
+        // eslint-disable-next-line @typescript-eslint/no-misused-promises
+        onError: () => Promise.reject(new Error('onError failed')),
+      });
+      const seen = await warnings(() => {
+        kernel.plugins.unregister('d');
+        return Promise.resolve();
+      });
+      expect(seen).toContain("@oxog/config plugin 'd' onError failed: onError failed");
+    } finally {
+      process.off('unhandledRejection', probe);
+    }
+    expect(unhandled).toEqual([]);
+  });
+});

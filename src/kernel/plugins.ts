@@ -6,6 +6,31 @@ import type { ConfigKernel, ConfigPlugin } from '../types.js';
 import { PluginError } from '../errors.js';
 
 /**
+ * Pass an error to a plugin's `onError`. A throw from `onError`, or the
+ * rejection of the promise an async one returns, is reported as a process
+ * warning: it must not replace the original error or become an unhandled
+ * rejection.
+ */
+export function notifyPluginError(plugin: ConfigPlugin, error: Error): void {
+  if (!plugin.onError) {
+    return;
+  }
+  const report = (handlerError: unknown): void => {
+    process.emitWarning(
+      `@oxog/config plugin '${plugin.name}' onError failed: ${handlerError instanceof Error ? handlerError.message : String(handlerError)}`
+    );
+  };
+  try {
+    const result: unknown = plugin.onError(error);
+    if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+      (result as PromiseLike<unknown>).then(undefined, report);
+    }
+  } catch (handlerError) {
+    report(handlerError);
+  }
+}
+
+/**
  * Plugin manager implementation.
  */
 export class PluginManager implements PluginManager {
@@ -61,7 +86,7 @@ export class PluginManager implements PluginManager {
     }
     if (result instanceof Promise) {
       result.catch((error: unknown) => {
-        plugin.onError?.(error instanceof Error ? error : new Error(String(error)));
+        notifyPluginError(plugin, error instanceof Error ? error : new Error(String(error)));
       });
     }
   }
@@ -90,7 +115,7 @@ export class PluginManager implements PluginManager {
 
   private destroyError(plugin: ConfigPlugin, error: unknown): PluginError {
     const err = error instanceof Error ? error : new Error(String(error));
-    plugin.onError?.(err);
+    notifyPluginError(plugin, err);
     const wrapped = new PluginError(
       `Plugin '${plugin.name}' failed in onDestroy: ${err.message}`,
       plugin.name

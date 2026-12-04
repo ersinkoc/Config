@@ -204,7 +204,7 @@ const stamp: ConfigPlugin = {
 };
 ```
 
-Errors thrown by hooks propagate as `PluginError` (configuration errors such as `ValidationError` pass through unchanged).
+Errors thrown by hooks propagate as `PluginError` (configuration errors such as `ValidationError` pass through unchanged), after being passed to the plugin's `onError`. Errors nobody can catch (an `onChange` hook or a `config.on()` handler that throws or rejects) go to `error` listeners; with none, or when `onError` or an `error` listener itself fails, they are reported as a process warning (`process.emitWarning`).
 
 ## Watching for changes
 

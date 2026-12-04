@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A plugin `onError` that threw replaced the error it was handling: `loadConfig()` rejected with the handler's error instead of the `PluginError` for the failing hook, `kernel.plugins.unregister()` threw it instead of the `onDestroy` error, and while watching it stopped the remaining `change` events of a reload. After an async `onDestroy` failed, or with an async `onError` that rejected, it became an unhandled promise rejection. A failing `onError` is now reported as a process warning and the original error is kept.
+
 ## [2.2.4] - 2026-12-04
 
 ### Fixed

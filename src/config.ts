@@ -9,6 +9,7 @@ import { applyEnvOverrides, defaultEnvPrefix } from './utils/env-overrides.js';
 import { parserRegistry } from './parsers/index.js';
 import { envParser } from './parsers/env.js';
 import { createKernel } from './kernel.js';
+import { notifyPluginError } from './kernel/plugins.js';
 import {
   ConfigError,
   ConfigNotFoundError,
@@ -503,7 +504,7 @@ export class ConfigImpl<T = unknown> implements Config<T> {
 
   private wrapPluginError(plugin: ConfigPlugin, hook: PluginHook, error: unknown): Error {
     if (error instanceof Error) {
-      plugin.onError?.(error);
+      notifyPluginError(plugin, error);
     }
     if (error instanceof ConfigError) {
       return error;
