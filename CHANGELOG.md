@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- `encrypt()`, `decrypt()`, `encryptObject()`, `decryptObject()`, `validateOptions()` and `encryptionPlugin()`: an option passed as `undefined` (e.g. `encryptionPlugin({ key, marker: process.env.CONFIG_MARKER })` with the variable unset) replaced its default, so the plugin failed with `Could not decrypt '…': Invalid encrypted data format` for every `ENC:` value (`marker` / `encoding`), and `encrypt()` wrote the marker as the text `undefined`. `undefined` options now keep their defaults.
 - Parse errors no longer quote configuration values: TOML reported an unquoted value as `Invalid value 'sk_live_…'`, and JSON passed on V8's source excerpt (`..."api_key": sk_live_9f"...`), so a mistyped secret ended up in logs. TOML now says `Invalid value (strings must be quoted)` with the line and column; JSON drops the excerpt.
 
 ## [2.2.2] - 2026-12-03

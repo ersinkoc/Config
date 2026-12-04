@@ -54,6 +54,16 @@ const DEFAULT_OPTIONS: Required<EncryptionOptions> = {
 };
 
 /**
+ * The default options overlaid with the given ones, skipping options that are
+ * `undefined`: an option forwarded unset (e.g. `marker: process.env.X`) keeps
+ * its default instead of breaking the marker, encoding or key derivation.
+ */
+function withDefaults(options?: Partial<EncryptionOptions>): Required<EncryptionOptions> {
+  const defined = Object.entries(options ?? {}).filter(([, value]) => value !== undefined);
+  return { ...DEFAULT_OPTIONS, ...(Object.fromEntries(defined) as Partial<EncryptionOptions>) };
+}
+
+/**
  * Generates a random salt for PBKDF2.
  *
  * @param length - Salt length in bytes (default: 32)
@@ -129,7 +139,7 @@ export function encrypt(
   password: string,
   options?: Partial<EncryptionOptions>
 ): string {
-  const opts = { ...DEFAULT_OPTIONS, ...options, key: password };
+  const opts = { ...withDefaults(options), key: password };
 
   if (!password) {
     throw new Error('Encryption key is required');
@@ -193,7 +203,7 @@ export function decrypt(
   password: string,
   options?: Partial<EncryptionOptions>
 ): string {
-  const opts = { ...DEFAULT_OPTIONS, ...options, key: password };
+  const opts = { ...withDefaults(options), key: password };
 
   if (!password) {
     throw new Error('Decryption key is required');
@@ -358,7 +368,7 @@ export function hashString(data: string): string {
  * ```
  */
 export function validateOptions(options: Partial<EncryptionOptions>): Required<EncryptionOptions> {
-  const validated = { ...DEFAULT_OPTIONS, ...options };
+  const validated = withDefaults(options);
 
   if (!validated.key) {
     throw new Error('Encryption key is required');

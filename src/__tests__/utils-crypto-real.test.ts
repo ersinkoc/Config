@@ -5,7 +5,14 @@ import { describe, it, expect } from 'vitest';
  */
 
 // vitest mocks are per test file: this file imports the real node:crypto
-import { encrypt, decrypt, encryptObject, decryptObject } from '../utils/crypto.js';
+import {
+  encrypt,
+  decrypt,
+  encryptObject,
+  decryptObject,
+  validateOptions,
+} from '../utils/crypto.js';
+import { encryptionPlugin } from '../plugins/optional/encryption.js';
 
 describe('Real crypto round-trip tests', () => {
   const password = 'test-password-123';
@@ -137,5 +144,22 @@ describe('Real crypto round-trip tests', () => {
     // Both should decrypt to same value
     expect(decrypt(encrypted1, password)).toBe(plaintext);
     expect(decrypt(encrypted2, password)).toBe(plaintext);
+  });
+
+  it('keeps the defaults for options passed as undefined', () => {
+    const encrypted = encrypt('s3cret', password, { marker: undefined, encoding: undefined });
+    expect(encrypted).toMatch(/^ENC:/);
+    expect(decrypt(encrypted, password)).toBe('s3cret');
+    expect(decrypt(encrypt('s3cret', password), password, { marker: undefined })).toBe('s3cret');
+    expect(validateOptions({ key: 'k', algorithm: undefined, encoding: undefined })).toMatchObject({
+      algorithm: 'aes-256-gcm',
+      encoding: 'base64',
+      marker: 'ENC:',
+    });
+  });
+
+  it('encryptionPlugin decrypts with options forwarded as undefined', () => {
+    const plugin = encryptionPlugin({ key: password, marker: undefined, encoding: undefined });
+    expect(plugin.onAfterMerge({ db: encrypt('s3cret', password) })).toEqual({ db: 's3cret' });
   });
 });
