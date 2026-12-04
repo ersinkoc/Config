@@ -162,4 +162,16 @@ describe('Real crypto round-trip tests', () => {
     const plugin = encryptionPlugin({ key: password, marker: undefined, encoding: undefined });
     expect(plugin.onAfterMerge({ db: encrypt('s3cret', password) })).toEqual({ db: 's3cret' });
   });
+
+  it('keeps __proto__ keys as own data in encryptObject/decryptObject', () => {
+    const source = JSON.parse('{"__proto__":{"isAdmin":"yes"},"name":"n"}');
+    const encrypted = encryptObject(source, password);
+    expect(Object.getPrototypeOf(encrypted)).toBe(Object.prototype);
+    expect(Object.keys(encrypted)).toEqual(['__proto__', 'name']);
+    const decrypted = decryptObject(encrypted, password);
+    expect(Object.getPrototypeOf(decrypted)).toBe(Object.prototype);
+    expect(Object.hasOwn(decrypted, 'isAdmin')).toBe(false);
+    expect(decrypted.isAdmin).toBeUndefined();
+    expect(JSON.stringify(decrypted)).toBe(JSON.stringify(source));
+  });
 });

@@ -29,7 +29,7 @@ export function selectStrategy(path: string, strategies?: MergeStrategyOptions):
   }
 
   // Check path-specific strategy first
-  if (strategies.paths && path in strategies.paths) {
+  if (strategies.paths && Object.hasOwn(strategies.paths, path)) {
     const strategy = strategies.paths[path];
     if (strategy) return strategy;
   }
@@ -165,7 +165,7 @@ export function deepMerge(
     // Both are arrays, merge based on strategy
     // Check path-specific strategy first, then arrays strategy, then current strategy
     let arrayStrategy = strategy;
-    if (strategies?.paths && path in strategies.paths) {
+    if (strategies?.paths && Object.hasOwn(strategies.paths, path)) {
       const pathStrategy = strategies.paths[path];
       if (pathStrategy) arrayStrategy = pathStrategy;
     } else if (strategies?.arrays) {

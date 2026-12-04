@@ -93,9 +93,10 @@ export class EventBus implements EventBus {
    */
   once(event: string, handler: PluginEventHandler): void {
     const onceHandler = (data: unknown) => {
-      // A rejected promise from a once handler is not reported (unlike `on` handlers); kept as is
-      void handler(data);
+      // Unsubscribe first so a throwing handler still runs only once; the result is
+      // returned so emit() reports a throw or rejection like it does for `on` handlers.
       this.off(event, onceHandler);
+      return handler(data);
     };
     this.on(event, onceHandler);
   }

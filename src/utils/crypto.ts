@@ -5,6 +5,7 @@
 
 import { randomBytes, scryptSync, createCipheriv, createDecipheriv, createHash } from 'node:crypto';
 import type { CipherGCMTypes } from 'node:crypto';
+import { writeOwn } from './path.js';
 
 /**
  * Encryption options.
@@ -296,11 +297,11 @@ export function encryptObject(
 
   for (const [key, value] of Object.entries(obj)) {
     if (typeof value === 'string') {
-      result[key] = encrypt(value, password, options);
+      writeOwn(result, key, encrypt(value, password, options));
     } else if (value && typeof value === 'object' && !Array.isArray(value)) {
-      result[key] = encryptObject(value as Record<string, unknown>, password, options);
+      writeOwn(result, key, encryptObject(value as Record<string, unknown>, password, options));
     } else {
-      result[key] = value;
+      writeOwn(result, key, value);
     }
   }
 
@@ -330,11 +331,11 @@ export function decryptObject(
 
   for (const [key, value] of Object.entries(obj)) {
     if (typeof value === 'string' && isEncrypted(value, options?.marker)) {
-      result[key] = decrypt(value, password, options);
+      writeOwn(result, key, decrypt(value, password, options));
     } else if (value && typeof value === 'object' && !Array.isArray(value)) {
-      result[key] = decryptObject(value as Record<string, unknown>, password, options);
+      writeOwn(result, key, decryptObject(value as Record<string, unknown>, password, options));
     } else {
-      result[key] = value;
+      writeOwn(result, key, value);
     }
   }
 

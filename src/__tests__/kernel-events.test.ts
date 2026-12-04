@@ -293,6 +293,36 @@ describe('EventBus', () => {
 
       expect(handler).toHaveBeenCalledTimes(1);
     });
+
+    it('reports a throwing or rejecting once handler and still runs it only once', async () => {
+      const unhandled: unknown[] = [];
+      const onUnhandled = (reason: unknown) => unhandled.push(reason);
+      process.on('unhandledRejection', onUnhandled);
+      const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
+      try {
+        const thrower = vi.fn(() => {
+          throw new Error('sync');
+        });
+        eventBus.once('sync', thrower);
+        eventBus.emit('sync');
+        eventBus.emit('sync');
+        expect(thrower).toHaveBeenCalledTimes(1);
+        expect(eventBus.listenerCount('sync')).toBe(0);
+
+        eventBus.once('async', async () => {
+          throw new Error('async');
+        });
+        eventBus.emit('async');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(unhandled).toEqual([]);
+        expect(warn).toHaveBeenCalledWith("Event handler for 'sync' failed: sync");
+        expect(warn).toHaveBeenCalledWith("Event handler for 'async' failed: async");
+      } finally {
+        warn.mockRestore();
+        process.off('unhandledRejection', onUnhandled);
+      }
+    });
   });
 
   describe('removeAllListeners', () => {

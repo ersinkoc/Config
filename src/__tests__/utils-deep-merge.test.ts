@@ -516,4 +516,15 @@ describe('hardening', () => {
   it('de-duplicates arrays containing bigint values', () => {
     expect(mergeArrays([1n, 2n], [2n, 3n], 'unique')).toEqual([1n, 2n, 3n]);
   });
+
+  it('ignores inherited Object.prototype members when looking up path strategies', () => {
+    const strategies: MergeStrategyOptions = {
+      paths: { 'server.plugins': 'append' },
+      arrays: 'append',
+    };
+    expect(selectStrategy('constructor', { paths: {}, default: 'append' })).toBe('append');
+    expect(merge({ toString: [1] }, { toString: [2] }, strategies).toString).toEqual([1, 2]);
+    expect(mergeConfigs([{ valueOf: [1] }, { valueOf: [2] }], strategies).valueOf).toEqual([1, 2]);
+    expect(selectStrategy('constructor', { paths: { constructor: 'prepend' } })).toBe('prepend');
+  });
 });
