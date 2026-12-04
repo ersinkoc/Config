@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.4] - 2026-12-04
+
 ### Fixed
 - `selectStrategy()`, `merge()`, `mergeConfigs()` and config loading with `mergeStrategy.paths`: a key named like an `Object.prototype` member (`constructor`, `toString`, `valueOf`, …) matched the inherited member instead of a configured path, so `selectStrategy('constructor', …)` returned the `Object` function and arrays under such a key ignored the `arrays` strategy (`append` became `replace`). Only paths listed in `paths` itself are used now.
 - `encryptObject()` and `decryptObject()` assigned an own `__proto__` key (as produced by `JSON.parse`) with plain assignment, so the key disappeared from the result and, for an object value, became the result's prototype (`decryptObject(...).isAdmin` then read the inherited, decrypted value). `__proto__` is now kept as an ordinary own key, as the parsers and `merge()` already do.

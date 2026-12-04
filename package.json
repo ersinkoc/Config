@@ -1,6 +1,6 @@
 {
   "name": "@oxog/config",
-  "version": "2.2.3",
+  "version": "2.2.4",
   "description": "Zero-dependency configuration loader: JSON, YAML, TOML, INI, .env and TypeScript files, environment overrides, validation, encryption and hot reload",
   "type": "module",
   "main": "./dist/index.cjs",
